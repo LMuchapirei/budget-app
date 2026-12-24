@@ -702,6 +702,13 @@ Expected: both phones show the same total. With app lock on, the update appears 
 3. On `Projections`, check that the graph starts at your real total balance.
 4. Check that entries dated the 1st and the last day of a month land in the right month.
 
+## Entry Sheet Keyboard
+
+1. Tap `+`, then `Income or expense`. Type an amount, then a description, switching between the two fields several times.
+2. Repeat for income, and while editing an existing entry.
+
+Expected: the sheet moves up once when the keyboard opens and stays still while typing. `Add to ledger` stays visible above the keyboard. On Android, the back button closes the keyboard.
+
 ## Payment Import
 
 ### Test Case 1: Android SMS

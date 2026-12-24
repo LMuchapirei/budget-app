@@ -224,7 +224,9 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      // Android already resizes the modal for the keyboard. Adjusting again here
+      // made the sheet jump up and down while typing.
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 16 : 0}
       style={styles.modalRoot}
     >
@@ -270,7 +272,9 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
           style={styles.formScroll}
           contentContainerStyle={{ gap: 18, paddingBottom: 8 }}
           keyboardShouldPersistTaps="always"
-          keyboardDismissMode="on-drag"
+          // iOS number pads have no key to close them. On Android the back button
+          // does, and a slight finger slip should not close the keyboard.
+          keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'}
         >
           <Field label="Amount">
             <View style={styles.amountRow}>

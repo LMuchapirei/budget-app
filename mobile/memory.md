@@ -122,6 +122,10 @@ Last updated: 2026-05-03
 - `Budget.amount` on a shared budget is the shared cap in the shared currency, not the reporting currency.
 - Peer spending counts in `budgetProgress` only. It never enters `transactions`.
 
+## Keyboard and sheets
+
+- In a `Modal`, use `KeyboardAvoidingView` with `padding` on iOS and `undefined` on Android. Android resizes the modal itself; `height` there makes the sheet jump while typing.
+
 ## Graphs
 
 - Calculations live in `src/utils/chartData.ts` and are tested; chart components only draw.
