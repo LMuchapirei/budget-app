@@ -1,3 +1,4 @@
+import { listDetails } from '../utils/entryDetails';
 import { buildBackup } from './backup';
 import { shareExport } from './backup/files';
 import { storage } from './storage';
@@ -55,6 +56,8 @@ export async function exportTransactionsCsv(): Promise<ExportResult> {
     'description',
     'recurring',
     'transfer',
+    'note',
+    'details',
   ];
 
   const lines = [headers.join(',')];
@@ -72,6 +75,8 @@ export async function exportTransactionsCsv(): Promise<ExportResult> {
         csvEscape(tx.description ?? ''),
         csvEscape(tx.recurring ? 'yes' : ''),
         csvEscape(tx.transferPairId ? (tx.transferDirection ?? 'transfer') : ''),
+        csvEscape(tx.note ?? ''),
+        csvEscape(listDetails(tx).map(({ label, value }) => `${label}: ${value}`).join('; ')),
       ].join(','),
     );
   }

@@ -704,6 +704,17 @@ Expected: both phones show the same total. With app lock on, the update appears 
 3. On `Reports`, under `Looking ahead`, check that the graph starts at your real total balance.
 4. Check that entries dated the 1st and the last day of a month land in the right month.
 
+## Entry details
+
+1. Quick add `Electricity`, then tap `Add details`. Fill in units, token and meter number, add a note and take a receipt photo. Save.
+2. Open the entry. Everything is there, with the price per unit. Press and hold the token to copy it. Tap the photo to enlarge it.
+3. Quick add `Electricity` again. The meter number is already filled in. The token is not.
+4. Add fuel twice with litres and odometer. The second shows the distance and km per litre.
+5. Give a recurring `Medical cover` a member number. Tap it in `Bills`: the number is shown.
+6. Start adding a photo, then press the back button. Nothing is saved.
+7. Export a full backup and restore it. Details, notes and photos are back.
+8. Share a budget with descriptions on. The other phone never sees details, notes or photos.
+
 ## Look
 
 Steps elsewhere in this script use the Modern look unless they say otherwise.

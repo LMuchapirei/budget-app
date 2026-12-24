@@ -287,6 +287,12 @@ export interface Transaction {
   transferCounterpartLedgerId?: string;
   /** Fingerprint of the message this came from, so it is not added twice. */
   importKey?: string;
+  /** Units, meter number and so on. Which ones apply is in `utils/entryDetails.ts`. Never shared. */
+  details?: Record<string, string>;
+  /** Never shared, unlike the description. */
+  note?: string;
+  /** Photo on this phone. */
+  receiptUri?: string;
 }
 
 export interface TransferDraft {

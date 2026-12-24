@@ -60,6 +60,7 @@ import {
   requestScheduledNotificationPermission as requestDeviceScheduledNotificationPermission,
   scheduleOccurrenceReminder,
 } from '../services/scheduledNotifications';
+import { forNextPayment } from '../utils/entryDetails';
 import { clearEvidenceFiles, deleteEvidenceFile } from '../services/paymentEvidenceFiles';
 import { paymentEvidenceId } from '../utils/paymentEvidence';
 import { clearUpdateFiles } from '../services/sharedBudgets/files';
@@ -777,6 +778,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   const removeTransaction = (id: string) => {
     cleanupScheduledRecordsForSource(id, 'all');
     const target = transactions.find((x) => x.id === id);
+    deleteEvidenceFile(target?.receiptUri).catch(console.error);
     if (target?.transferPairId) {
       // Removing one half of a transfer removes the other half too.
       persistTransactions(
@@ -1610,6 +1612,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       const confirmedTransaction: Transaction = alreadySaved
         ? {
             ...paid,
+            note: override?.notes ?? source.note,
             // Paying on another day must not move the due dates that follow.
             recurringSchedule: source.recurringSchedule && {
               ...source.recurringSchedule,
@@ -1624,6 +1627,8 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
             generatedFromRecurringId: source.id,
             // The date it was due, not paid, so it settles the right one.
             generatedOccurrenceDate: originalDueDate,
+            ...forNextPayment(source),
+            note: override?.notes,
           };
 
       persistTransactions(
@@ -1756,6 +1761,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
           ),
         );
       } else if (entryId) {
+        deleteEvidenceFile(transactions.find((t) => t.id === entryId)?.receiptUri).catch(console.error);
         persistTransactions(transactions.filter((transaction) => transaction.id !== entryId));
       }
       clearOccurrenceStatus(id);

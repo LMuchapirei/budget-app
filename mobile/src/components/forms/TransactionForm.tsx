@@ -21,6 +21,9 @@ import { fonts, CATEGORIES, colorFor } from '../../theme';
 import { formatISODate } from '../../utils/recurring';
 import { Field, AddCategorySheet } from './AddCategorySheet';
 import { DatePickerSheet } from './DatePickerSheet';
+import { DetailFields, NoteAndPhoto } from './DetailFields';
+import { deleteEvidenceFile } from '../../services/paymentEvidenceFiles';
+import { DETAIL_FIELDS, cleanDetails, detailKind, lastingDetails } from '../../utils/entryDetails';
 import type { EntryDraft } from './QuickAddSheet';
 import { parseAmount } from '../../utils/quickItems';
 import { createLookStyles } from '../../lookStyles';
@@ -51,6 +54,7 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
     pauseSchedule,
     resumeSchedule,
     customCategories,
+    transactions,
     ledgers,
     activeLedgers,
     activeLedgerId,
@@ -94,6 +98,11 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
   const [autoPost, setAutoPost] = useState(
     (transaction?.recurringSchedule?.postMode ?? (transaction?.type === 'income' ? 'auto' : 'confirm')) === 'auto',
   );
+  const [details, setDetails] = useState<Record<string, string>>(transaction?.details ?? {});
+  const [note, setNote] = useState(transaction?.note ?? '');
+  const [receiptUri, setReceiptUri] = useState(transaction?.receiptUri);
+  // Photos to clear away when the form closes: added here but not saved, or replaced.
+  const newPhotos = useRef<string[]>([]);
   const [showAddCategory, setShowAddCategory] = useState(false);
   const [activeDatePicker, setActiveDatePicker] = useState<DatePickerTarget | null>(null);
   const skipInitialCategoryReset = useRef(Boolean(transaction));
@@ -117,6 +126,26 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
     }
   }, [ledgerId, preferredLedgerId]);
 
+  const described = { type, description: description.trim() || category, category };
+  const kind = detailKind(described);
+  // Typed values win, even when cleared on purpose.
+  const shownDetails = {
+    ...lastingDetails(described, transactions.filter((t) => t.id !== transaction?.id)),
+    ...details,
+  };
+
+  const changePhoto = (uri?: string) => {
+    if (uri) newPhotos.current.push(uri);
+    setReceiptUri(uri);
+  };
+  // However the form is closed, the back button included, unused photos go.
+  useEffect(
+    () => () => {
+      newPhotos.current.forEach((uri) => deleteEvidenceFile(uri).catch(console.error));
+    },
+    [],
+  );
+
   const handleSubmit = () => {
     Keyboard.dismiss();
     const n = parseAmount(amount);
@@ -138,6 +167,14 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
           pausedAt: transaction?.recurringSchedule?.pausedAt,
         }
       : undefined;
+    const extras = {
+      details: cleanDetails(described, shownDetails),
+      note: note.trim() || undefined,
+      receiptUri,
+    };
+    newPhotos.current = [...newPhotos.current, transaction?.receiptUri].filter(
+      (uri): uri is string => Boolean(uri) && uri !== receiptUri,
+    );
     if (transaction) {
       updateTransaction({
         ...transaction,
@@ -149,6 +186,7 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
         date,
         recurring,
         recurringSchedule,
+        ...extras,
       });
     } else {
       addTransaction({
@@ -160,6 +198,7 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
         date,
         recurring,
         recurringSchedule,
+        ...extras,
       });
     }
     onClose();
@@ -310,6 +349,14 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
             />
           </Field>
 
+          {kind ? (
+            <DetailFields
+              fields={DETAIL_FIELDS[kind]}
+              values={shownDetails}
+              onChange={(key, value) => setDetails({ ...details, [key]: value })}
+            />
+          ) : null}
+
           <Field label="Category">
             <View style={styles.chipWrap}>
               {currentCategories.map((c, i) => {
@@ -391,6 +438,8 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
               <Text style={styles.dateButtonText}>{formatDateLabel(date)}</Text>
             </Pressable>
           </Field>
+
+          <NoteAndPhoto note={note} onChangeNote={setNote} photoUri={receiptUri} onChangePhoto={changePhoto} />
 
           <View style={styles.recurringRow}>
             <View style={styles.recurringLabelGroup}>

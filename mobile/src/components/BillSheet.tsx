@@ -14,6 +14,7 @@ import { useBudget } from '../context/BudgetContext';
 import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
 import type { ScheduledOccurrence } from '../types';
+import { lastingDetails, listDetails } from '../utils/entryDetails';
 import { formatDisplayDate, getFrequencyLabel, normalizeRecurringSchedule } from '../utils/recurring';
 
 export type BillAction = 'settle' | 'settleWithDetails' | 'postpone' | 'skip' | 'proof' | 'reopen';
@@ -30,11 +31,13 @@ interface BillSheetProps {
 export function BillSheet({ occurrence, settled, proofCount, onAction, onClose }: BillSheetProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { formatMoneyForLedger } = useBudget();
+  const { formatMoneyForLedger, transactions } = useBudget();
   if (!occurrence) return null;
   const o = occurrence;
   const income = o.type === 'income';
   const schedule = normalizeRecurringSchedule(o.source);
+  // The account or meter number is what people need while paying.
+  const numbers = listDetails({ ...o.source, details: lastingDetails(o.source, transactions) });
   const closed = settled || o.status === 'skipped';
   // One that adds itself would come straight back, and a first payment is the saved entry.
   const canReopen =
@@ -81,6 +84,11 @@ export function BillSheet({ occurrence, settled, proofCount, onAction, onClose }
             {o.status === 'skipped' ? 'Skipped, was due' : settled ? (income ? 'Received, due' : 'Paid, due') : 'Due'}{' '}
             {formatDisplayDate(closed ? o.originalDueDate : o.dueDate)}
           </Text>
+          {numbers.map(({ key, label, value }) => (
+            <Text key={key} selectable style={styles.number}>
+              {label}: {value}
+            </Text>
+          ))}
           {closed ? null : (
             <Pressable
               accessibilityRole="button"
@@ -129,6 +137,7 @@ const createStyles = (colors: any) =>
     title: { fontFamily: fonts.bodySemibold, fontSize: 18, color: colors.ink },
     meta: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.stone500 },
     amount: { fontFamily: fonts.display, fontSize: 38, color: colors.ink, marginTop: 14 },
+    number: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink, marginTop: 8 },
     main: {
       flexDirection: 'row',
       alignItems: 'center',

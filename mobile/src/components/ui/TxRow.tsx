@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Image,
   Modal,
   PanResponder,
   Pressable,
@@ -14,6 +15,7 @@ import { useTheme } from '../../context/ThemeContext';
 import type { Transaction, CustomCategory, TransactionEditHistory } from '../../types';
 import { colorFor, fonts } from '../../theme';
 import { useBudget } from '../../context/BudgetContext';
+import { detailFacts, listDetails } from '../../utils/entryDetails';
 import { CategoryBadge } from '../CategoryBadge';
 import {
   formatDisplayDate,
@@ -333,7 +335,9 @@ function TransactionDetailsModal({
 }) {
   const { colors, look } = useTheme();
   const modern = look === 'modern';
-  const { customCategories } = useBudget();
+  const { customCategories, transactions } = useBudget();
+  const [showPhoto, setShowPhoto] = useState(false);
+  const facts = visible ? detailFacts(transaction, transactions, formatMoney) : [];
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isIncome = transaction.type === 'income';
   const isTransfer = Boolean(transaction.transferPairId);
@@ -413,7 +417,35 @@ function TransactionDetailsModal({
                 <DetailItem label="Number" value={maskedAccountNumber} />
               ) : null}
               <DetailItem label="Date" value={formatShortDate(transaction.date)} />
+              {listDetails(transaction).map(({ key, label, value }) => (
+                <DetailItem key={key} label={label} value={value} selectable />
+              ))}
+              {transaction.note ? <DetailItem label="Note" value={transaction.note} selectable /> : null}
             </View>
+
+            {facts.length > 0 ? (
+              <View style={styles.facts}>
+                {facts.map((fact) => (
+                  <Text key={fact} style={styles.fact}>
+                    {fact}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+
+            {transaction.receiptUri ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={showPhoto ? 'Make receipt photo smaller' : 'Make receipt photo bigger'}
+                onPress={() => setShowPhoto(!showPhoto)}
+              >
+                <Image
+                  source={{ uri: transaction.receiptUri }}
+                  resizeMode={showPhoto ? 'contain' : 'cover'}
+                  style={[styles.receipt, showPhoto && styles.receiptBig]}
+                />
+              </Pressable>
+            ) : null}
 
             {onEdit && (
               <Pressable
@@ -463,14 +495,14 @@ function TransactionDetailsModal({
   );
 }
 
-function DetailItem({ label, value }: { label: string; value: string }) {
+function DetailItem({ label, value, selectable }: { label: string; value: string; selectable?: boolean }) {
   const { colors, look } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View style={look === 'modern' ? styles.detailLine : styles.detailItem}>
       <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={[styles.detailValue, look === 'modern' && styles.detailLineValue]} numberOfLines={2}>
+      <Text style={[styles.detailValue, look === 'modern' && styles.detailLineValue, selectable && styles.asTyped]} numberOfLines={selectable ? undefined : 2} selectable={selectable}>
         {value}
       </Text>
     </View>
@@ -479,6 +511,11 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
+    facts: { gap: 4, padding: 14, borderRadius: 14, backgroundColor: colors.chip },
+    fact: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.ink },
+    receipt: { width: '100%', height: 120, borderRadius: 14, backgroundColor: colors.chip },
+    receiptBig: { height: 420 },
+    asTyped: { textTransform: 'none' },
     detailList: { flexDirection: 'column', flexWrap: 'nowrap', gap: 0 },
     detailLine: {
       flexDirection: 'row',

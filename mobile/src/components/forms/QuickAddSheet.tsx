@@ -16,6 +16,7 @@ import {
   recentEntries,
   type PadKey,
 } from '../../utils/quickItems';
+import { cleanDetails, lastingDetails } from '../../utils/entryDetails';
 import { formatISODate } from '../../utils/recurring';
 import { AmountDial } from './AmountDial';
 
@@ -101,7 +102,9 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
   const save = (entry: Pick<Transaction, 'amount' | 'description' | 'category' | 'ledgerId'>) => {
     if (savedRef.current || !entry.ledgerId) return;
     savedRef.current = true;
-    onSaved(addTransaction({ ...entry, type, date: formatISODate(new Date()), recurring: false }));
+    // The meter or member number comes along by itself.
+    const details = cleanDetails({ ...entry, type }, lastingDetails({ ...entry, type }, transactions));
+    onSaved(addTransaction({ ...entry, type, details, date: formatISODate(new Date()), recurring: false }));
   };
 
   const saveItem = (name: string, category: string, ledgerId?: string) => {

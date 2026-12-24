@@ -86,6 +86,12 @@ test('keeps the chosen look, defaulting to modern', () => {
   assert.deepEqual([look({ look: 'classic' }), look({}), look({ look: 'x' })], ['classic', 'modern', 'modern']);
 });
 
+test('keeps entry details, and drops an entry whose details are damaged', () => {
+  const good = tx({ details: { meter: '1' }, note: 'n', receiptUri: 'file://x.jpg' });
+  const { data: d, skipped } = parseBackup(file({ transactions: [good, tx({ id: 't2', details: { meter: { a: 1 } } })] }));
+  assert.deepEqual([d.transactions, skipped], [[good], 1]);
+});
+
 test('backups made before the app was renamed still open', () => {
   assert.equal(parseBackup(file({}, { app: { name: 'the-budget', platform: 'mobile' } })).data.transactions.length, 1);
 });

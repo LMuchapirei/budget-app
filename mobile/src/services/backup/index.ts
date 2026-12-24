@@ -10,7 +10,7 @@ import {
   writePhoto,
 } from './files';
 import type { BackupPhotos, ParsedBackup } from './format';
-import { SCHEMA_VERSION, parseBackup } from './format';
+import { SCHEMA_VERSION, parseBackup, receiptKey } from './format';
 
 /** Photos are held in memory as text, so very large collections are capped. */
 const MAX_PHOTO_CHARS = 30 * 1024 * 1024;
@@ -56,7 +56,11 @@ export async function buildBackup({ withPhotos }: { withPhotos: boolean }): Prom
   let photosLeftOut = 0;
   if (withPhotos) {
     let size = 0;
-    for (const { id, attachmentUri } of paymentEvidence) {
+    const wanted = [
+      ...paymentEvidence.map(({ id, attachmentUri }) => ({ id, attachmentUri })),
+      ...transactions.map(({ id, receiptUri }) => ({ id: receiptKey(id), attachmentUri: receiptUri })),
+    ];
+    for (const { id, attachmentUri } of wanted) {
       if (!attachmentUri) continue;
       const base64 = await readPhoto(attachmentUri);
       if (!base64 || size + base64.length > MAX_PHOTO_CHARS) {
@@ -110,7 +114,20 @@ async function apply({ data, photos }: ParsedBackup): Promise<void> {
       paymentEvidence.push(rest);
     }
   }
-  await storage.replaceAll({ ...data, paymentEvidence });
+  const transactions = [];
+  for (const [index, transaction] of data.transactions.entries()) {
+    const { receiptUri, ...rest } = transaction;
+    const photo = photos[receiptKey(transaction.id)];
+    if (photo) {
+      const uri = await writePhoto(`restored-entry-${Date.now()}-${index}.${photo.extension}`, photo.base64);
+      transactions.push({ ...rest, receiptUri: uri });
+    } else if (receiptUri && (await isLocalPhoto(receiptUri))) {
+      transactions.push(transaction);
+    } else {
+      transactions.push(rest);
+    }
+  }
+  await storage.replaceAll({ ...data, transactions, paymentEvidence });
   // Only after the new data is safely stored.
   await cancelAllOccurrenceReminders().catch(() => undefined);
 }
@@ -120,10 +137,11 @@ async function apply({ data, photos }: ParsedBackup): Promise<void> {
  * the restore can be undone. Reload the app's providers afterwards.
  */
 export async function restoreBackup(backup: ParsedBackup): Promise<void> {
-  const current = await storage.getPaymentEvidence();
+  const [evidence, entries] = await Promise.all([storage.getPaymentEvidence(), storage.getTransactions()]);
+  const inUse = [...evidence.map((e) => e.attachmentUri), ...entries.map((t) => t.receiptUri)];
   // Drops photos only the previous safety copy still needed.
   await deletePhotosExcept(
-    new Set(current.flatMap((e) => (e.attachmentUri ? [e.attachmentUri] : []))),
+    new Set(inUse.filter((uri): uri is string => Boolean(uri))),
   ).catch(() => undefined);
   await saveSafetyCopy((await buildBackup({ withPhotos: false })).content);
   await apply(backup);

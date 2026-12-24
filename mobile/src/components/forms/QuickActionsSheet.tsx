@@ -97,6 +97,8 @@ export function QuickActionsSheet({
           t.transferPairId
             ? ledgers.find((l) => l.id === t.transferCounterpartLedgerId)?.name ?? ''
             : '',
+          t.note ?? '',
+          ...Object.values(t.details ?? {}),
         ]
           .map(normalize)
           .join(' ');

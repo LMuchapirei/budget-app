@@ -121,7 +121,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Homwe to attach selected receipt or payment proof photos to bills.",
+          "photosPermission": "Allow Homwe to attach selected receipt or payment proof photos to entries and bills.",
           "cameraPermission": "Allow Homwe to scan shared budget codes and take receipt or payment proof photos."
         }
       ],

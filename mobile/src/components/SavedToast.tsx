@@ -1,6 +1,7 @@
 import React from 'react';
 import { useBudget } from '../context/BudgetContext';
 import type { Transaction } from '../types';
+import { detailKind } from '../utils/entryDetails';
 import { Toast } from './Toast';
 
 interface SavedToastProps {
@@ -21,7 +22,7 @@ export function SavedToast({ transaction, bottom, onEdit, onDone }: SavedToastPr
       bottom={bottom}
       onDone={onDone}
       actions={[
-        { label: 'Edit', onPress: onEdit },
+        { label: detailKind(transaction) ? 'Add details' : 'Edit', onPress: onEdit },
         {
           label: 'Undo',
           onPress: () => {

@@ -48,12 +48,12 @@ const SECTIONS: DataSection[] = [
   {
     Icon: QrCode,
     title: 'Shared budgets',
-    body: 'Budgets are shared only when you show a QR code or send an update file. Both hold your chosen name, the budget name and cap, members\' names, and the dates and amounts of matching expenses. Descriptions are included only if you turn them on. Anyone who scans the code or gets the file keeps a copy. Files travel through the app you send them with, such as WhatsApp.',
+    body: 'Budgets are shared only when you show a QR code or send an update file. Both hold your chosen name, the budget name and cap, members\' names, and the dates and amounts of matching expenses. Descriptions are included only if you turn them on. Notes, photos and details such as meter or member numbers are never included. Anyone who scans the code or gets the file keeps a copy. Files travel through the app you send them with, such as WhatsApp.',
   },
   {
     Icon: ImageIcon,
     title: 'Receipt photos',
-    body: 'Photos you attach as bill payment proof are saved inside the app\'s document directory on this device. They are never uploaded.',
+    body: 'Photos you attach to entries, or to bills as payment proof, are saved inside the app\'s document directory on this device. They are never uploaded.',
   },
   {
     Icon: MessageSquareText,

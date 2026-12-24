@@ -32,8 +32,10 @@ export interface BackupData {
   themePreferences: ThemePreferencesPayload | null;
 }
 
-/** Receipt photo as base64, keyed by the payment evidence it belongs to. */
+/** Receipt photo as base64, keyed by the payment evidence it belongs to, or by `receiptKey` for an entry. */
 export type BackupPhotos = Record<string, { extension: string; base64: string }>;
+
+export const receiptKey = (transactionId: string) => `entry:${transactionId}`;
 
 export interface ParsedBackup {
   data: BackupData;
@@ -66,6 +68,9 @@ const isTransaction = (t: Raw) =>
   isId(t.category) &&
   isDay(t.date) &&
   optional(t.ledgerId, isId) &&
+  optional(t.note, isText) &&
+  optional(t.receiptUri, isText) &&
+  optional(t.details, (d) => isObject(d) && Object.values(d).every(isText)) &&
   optional(
     t.recurringSchedule,
     (s) =>

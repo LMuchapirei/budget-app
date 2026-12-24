@@ -1,3 +1,4 @@
+import { forNextPayment } from './entryDetails';
 import type {
   RecurringFrequency,
   RecurringSchedule,
@@ -284,6 +285,7 @@ export function deriveScheduledOccurrences(
             recurringSchedule: undefined,
             generatedFromRecurringId: source.id,
             generatedOccurrenceDate: occurrence.dueDate,
+            ...forNextPayment(source),
           };
           const generatedRecord: ScheduledOccurrenceRecord = {
             id,
