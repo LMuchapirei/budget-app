@@ -320,3 +320,48 @@ export interface Stats {
   missingCurrencyCodes?: string[];
   rateAsOf?: string;
 }
+
+/** One expense as published to the other members of a shared budget. */
+export interface SharedEntry {
+  day: number;
+  amount: number;
+  currencyCode: string;
+  note?: string;
+}
+
+/**
+ * Everything one member publishes. Only that member's phone writes it, so the
+ * copy with the highest revision is always the right one to keep.
+ */
+export interface SharedMember {
+  id: string;
+  name: string;
+  /** Unix seconds, forced upwards on every publish. Doubles as "updated at". */
+  revision: number;
+  /** Keyed by YYYY-MM. */
+  months: Record<string, SharedEntry[]>;
+}
+
+export interface SharedBudgetCore {
+  id: string;
+  ownerId: string;
+  /** Written by the owner only, like `name`, `cap` and `removedMembers`. */
+  revision: number;
+  name: string;
+  cap: number;
+  currencyCode: string;
+  removedMembers: { id: string; name: string }[];
+  members: SharedMember[];
+}
+
+export interface SharedBudget extends SharedBudgetCore {
+  /** The local budget this is linked to. Never leaves the phone. */
+  budgetId: string;
+  /** Whether this phone includes expense descriptions when publishing. */
+  shareNotes: boolean;
+}
+
+export interface ShareProfile {
+  id: string;
+  name: string;
+}
