@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Transaction } from '../types';
-import { parseAmount, plainAmount, quickAmounts, quickItems, recentEntries } from './quickItems';
+import { groupDigits, parseAmount, plainAmount, pressKey, type PadKey, quickAmounts, quickItems, recentEntries } from './quickItems';
 
 let n = 0;
 const tx = (description: string, date: string, over: Partial<Transaction> = {}): Transaction => ({
@@ -64,4 +64,14 @@ test('quick amounts suit the currency and include the ones used often', () => {
   assert.deepEqual([zar.amounts.slice(0, 6), zar.usual], [[5, 10, 20, 30, 45, 50], 45]);
   assert.equal(quickAmounts([], 'income', 'USD', currencyOf).usual, 50);
   assert.deepEqual([5, 0.5, 1.75].map(plainAmount), ['5', '0.50', '1.75']);
+});
+
+test('the number pad only builds amounts that make sense', () => {
+  const type = (keys: string, from = '') =>
+    Array.from(keys).reduce((amount, k) => pressKey(amount, (k === '<' ? 'back' : k) as PadKey), from);
+  assert.deepEqual(['12.50', '.5', '007', '1.2.3', '1.999', '12<', '<', '1234567890'].map((k) => type(k)), [
+    '12.50', '0.5', '7', '1.23', '1.99', '1', '', '123456789',
+  ]);
+  assert.deepEqual(['', '5.', '1250.5', '1000000', '999'].map(groupDigits), ['', '5.', '1,250.5', '1,000,000', '999']);
+  assert.equal(parseAmount(type('5.')), 5);
 });

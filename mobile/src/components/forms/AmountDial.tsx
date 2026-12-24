@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme';
 import { plainAmount } from '../../utils/quickItems';
@@ -62,7 +62,6 @@ export function AmountDial({ amounts, startAt, value, symbol, onChange }: Amount
             const index = Math.round(event.nativeEvent.contentOffset.x / STEP);
             choose(amounts[Math.min(amounts.length - 1, Math.max(0, index))]);
           }}
-          onScrollEndDrag={Keyboard.dismiss}
           onMomentumScrollEnd={() => {
             byHand.current = false;
           }}
@@ -77,7 +76,6 @@ export function AmountDial({ amounts, startAt, value, symbol, onChange }: Amount
                 accessibilityState={{ selected: active }}
                 onPress={() => {
                   byHand.current = false;
-                  Keyboard.dismiss();
                   choose(amount);
                   scrollTo(index, true);
                 }}

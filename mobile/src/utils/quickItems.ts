@@ -124,3 +124,22 @@ export function parseAmount(text: string): number | null {
   const value = Number(plain);
   return value > 0 ? value : null;
 }
+
+export const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'] as const;
+export type PadKey = (typeof PAD_KEYS)[number];
+
+/** The amount after a key on the number pad. Keys that make no sense do nothing. */
+export function pressKey(amount: string, padKey: PadKey): string {
+  if (padKey === 'back') return amount.slice(0, -1);
+  if (padKey === '.') return amount.includes('.') ? amount : `${amount || '0'}.`;
+  const [whole, cents] = amount.split('.');
+  if (cents !== undefined) return cents.length < 2 ? amount + padKey : amount;
+  if (whole === '0') return padKey;
+  return whole.length < 9 ? amount + padKey : amount;
+}
+
+/** "1250.5" as "1,250.5", leaving a half-typed number as it is. */
+export function groupDigits(amount: string): string {
+  const [whole, ...rest] = amount.split('.');
+  return [whole.replace(/\B(?=(\d{3})+$)/g, ','), ...rest].join('.');
+}

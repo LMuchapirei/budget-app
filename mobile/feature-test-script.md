@@ -706,13 +706,14 @@ Expected: both phones show the same total. With app lock on, the update appears 
 
 ## Quick add
 
-1. Tap `+`. The number keyboard opens by itself, and items can still be scrolled and tapped above it.
-2. Tap `Electricity` without an amount. Nothing is saved and it asks for the amount.
-3. Type `12.50` and tap `Electricity`. It saves, and a message offers `Edit` and `Undo`.
+1. Tap `+`. The sheet shows its own number pad. The phone's keyboard does not open.
+2. As a new user, tap `Electricity` without an amount. Nothing is saved and it asks for the amount.
+3. Enter `12.50` and tap `Electricity`. It saves, and a message offers `Edit` and `Undo`.
 4. Tap `Undo`. The entry and its effect on the balance are gone.
-5. With accounts in two currencies, choose the other account. The symbol changes and the entry goes there.
-6. Tap `+`, then an entry under `Same as last time`. It is saved again, dated today.
-7. Swipe the row of amounts. The one in the middle fills in as it moves, the row settles on it, and the keyboard closes. Tapping an amount does the same.
+5. Swipe the row of amounts. The one in the middle fills in and the row settles on it. Tapping one does the same. The next digit starts a new amount.
+6. Hold the delete key. The amount clears.
+7. With accounts in two currencies, tap the account name and choose the other. The symbol and quick amounts change.
+8. With earlier entries and no amount, tap one under `Same as last time`. It is saved again, dated today.
 
 ## Entry Sheet Keyboard
 

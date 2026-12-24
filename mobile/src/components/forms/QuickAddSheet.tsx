@@ -1,22 +1,21 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { ArrowLeftRight, MessageSquareText, Pencil, RotateCcw, X } from 'lucide-react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ArrowLeftRight, ChevronDown, Delete, MessageSquareText, Pencil, RotateCcw, X } from 'lucide-react-native';
 import { ALL_LEDGER_ID, useBudget } from '../../context/BudgetContext';
 import { useTheme } from '../../context/ThemeContext';
 import { colorFor, fonts } from '../../theme';
 import type { Transaction, TxType } from '../../types';
-import { parseAmount, plainAmount, quickAmounts, quickItems, recentEntries } from '../../utils/quickItems';
+import {
+  PAD_KEYS,
+  groupDigits,
+  parseAmount,
+  plainAmount,
+  pressKey,
+  quickAmounts,
+  quickItems,
+  recentEntries,
+  type PadKey,
+} from '../../utils/quickItems';
 import { formatISODate } from '../../utils/recurring';
 import { AmountDial } from './AmountDial';
 
@@ -55,18 +54,14 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
   const [amount, setAmount] = useState('');
   const [needsAmount, setNeedsAmount] = useState(false);
   const [pickedLedgerId, setPickedLedgerId] = useState<string | null>(null);
-  const inputRef = useRef<TextInput>(null);
+  const [choosingAccount, setChoosingAccount] = useState(false);
   const savedRef = useRef(false);
-
-  useEffect(() => {
-    // Android ignores a focus request made before the sheet is on screen.
-    const timer = setTimeout(() => inputRef.current?.focus(), 220);
-    return () => clearTimeout(timer);
-  }, []);
+  // A quick amount is replaced, not added to, by the next digit.
+  const replaceNext = useRef(false);
 
   const items = useMemo(() => quickItems(transactions, type, formatISODate(new Date())), [transactions, type]);
   const recent = useMemo(
-    () => recentEntries(transactions.filter((t) => activeLedgers.some((l) => l.id === t.ledgerId)), type),
+    () => recentEntries(transactions.filter((t) => activeLedgers.some((l) => l.id === t.ledgerId)), type, 6),
     [transactions, activeLedgers, type],
   );
 
@@ -90,15 +85,22 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
     [transactions, type, currencyCode, activeLedgers],
   );
 
-  const changeAmount = (text: string) => {
-    setAmount(text);
+  const pickAmount = (value: number) => {
+    replaceNext.current = true;
+    setAmount(plainAmount(value));
+    setNeedsAmount(false);
+  };
+
+  const press = (padKey: PadKey) => {
+    const startOver = replaceNext.current && padKey !== 'back';
+    replaceNext.current = false;
+    setAmount((current) => pressKey(startOver ? '' : current, padKey));
     setNeedsAmount(false);
   };
 
   const save = (entry: Pick<Transaction, 'amount' | 'description' | 'category' | 'ledgerId'>) => {
     if (savedRef.current || !entry.ledgerId) return;
     savedRef.current = true;
-    Keyboard.dismiss();
     onSaved(addTransaction({ ...entry, type, date: formatISODate(new Date()), recurring: false }));
   };
 
@@ -106,7 +108,6 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
     const value = parseAmount(amount);
     if (value === null) {
       setNeedsAmount(true);
-      inputRef.current?.focus();
       return;
     }
     save({ amount: value, description: name, category, ledgerId: ledgerFor(ledgerId)?.id });
@@ -117,12 +118,11 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
     onOpenForm({ type, amount: value === null ? undefined : String(value), ledgerId: ledger?.id });
   };
 
+  const symbol = ledger?.currencySymbol ?? '$';
+  const repeating = amount === '' && recent.length > 0;
+
   return (
-    <KeyboardAvoidingView
-      // Android resizes the modal for the keyboard by itself.
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.root}
-    >
+    <View style={styles.root}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
       <View style={styles.sheet}>
         <View style={styles.head}>
@@ -146,132 +146,165 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
           </Pressable>
         </View>
 
-        <View style={[styles.amountRow, needsAmount && { borderBottomColor: colors.clay }]}>
-          <Text style={styles.amountSign}>{ledger?.currencySymbol ?? '$'}</Text>
-          <TextInput
-            ref={inputRef}
-            accessibilityLabel="Amount"
-            value={amount}
-            onChangeText={changeAmount}
-            placeholder="0.00"
-            placeholderTextColor={colors.stone400}
-            keyboardType="decimal-pad"
-            style={styles.amountInput}
-          />
-        </View>
-        <AmountDial
-          // Starts over on the usual amount when the choices change.
-          key={`${type}-${currencyCode}`}
-          amounts={amounts}
-          startAt={usual}
-          value={parseAmount(amount)}
-          symbol={ledger?.currencySymbol ?? '$'}
-          onChange={(value) => changeAmount(plainAmount(value))}
-        />
-        <Text style={[styles.hint, needsAmount && { color: colors.clay }]} accessibilityLiveRegion="polite">
-          {needsAmount ? 'Type the amount first.' : 'Then tap what it was for. That saves it.'}
-        </Text>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} bounces={false}>
+          <Text
+            testID="quick-amount"
+            accessibilityLabel={amount ? `Amount ${symbol}${amount}` : 'No amount yet'}
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+            style={[
+              styles.amount,
+              // Long amounts must always show in full.
+              amount.length > 6 && { fontSize: amount.length > 9 ? 34 : 42 },
+              amount === '' && { color: colors.stone400 },
+            ]}
+          >
+            <Text style={styles.amountSign}>{symbol} </Text>
+            {amount === '' ? '0' : groupDigits(amount)}
+          </Text>
 
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="always"
-        >
           {activeLedgers.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="always"
-              contentContainerStyle={styles.accounts}
-            >
-              {activeLedgers.map((l) => {
-                const active = l.id === ledger?.id;
-                return (
+            choosingAccount ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.edgeToEdge}
+                contentContainerStyle={styles.accounts}
+              >
+                {activeLedgers.map((l) => (
                   <Pressable
                     key={l.id}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setPickedLedgerId(l.id)}
-                    style={[styles.account, active && { borderColor: colors.rust, backgroundColor: colors.chip }]}
+                    accessibilityState={{ selected: l.id === ledger?.id }}
+                    onPress={() => {
+                      setPickedLedgerId(l.id);
+                      setChoosingAccount(false);
+                    }}
+                    style={[styles.account, l.id === ledger?.id && { borderColor: colors.rust }]}
                   >
-                    <Text style={[styles.accountLabel, active && { color: colors.ink }]}>{l.name}</Text>
+                    <Text style={styles.accountLabel}>{l.name}</Text>
                   </Pressable>
-                );
-              })}
-            </ScrollView>
+                ))}
+              </ScrollView>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Account: ${ledger?.name}. Change`}
+                hitSlop={6}
+                onPress={() => setChoosingAccount(true)}
+                style={[styles.account, styles.accountPicked]}
+              >
+                <Text style={styles.accountLabel}>{ledger?.name}</Text>
+                <ChevronDown size={14} color={colors.stone500} />
+              </Pressable>
+            )
           ) : null}
 
-          <View style={styles.items}>
-            {items.map((item) => {
-              const target = ledgerFor(item.ledgerId);
-              return (
-                <Pressable
-                  key={item.name}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Save as ${item.name}, ${target?.name ?? ''}`}
-                  onPress={() => saveItem(item.name, item.category, item.ledgerId)}
-                  style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
-                >
-                  <View style={[styles.dot, { backgroundColor: colorFor(item.category, customCategories) }]} />
-                  <View style={styles.itemCopy}>
-                    <Text style={styles.itemName} numberOfLines={1}>
-                      {item.name}
-                    </Text>
-                    {target && target.id !== ledger?.id ? (
-                      <Text style={styles.itemMeta} numberOfLines={1}>
-                        {target.name}
+          <AmountDial
+            // Starts over on the usual amount when the choices change.
+            key={`${type}-${currencyCode}`}
+            amounts={amounts}
+            startAt={usual}
+            value={parseAmount(amount)}
+            symbol={symbol}
+            onChange={pickAmount}
+          />
+
+          <Text style={[styles.hint, needsAmount && { color: colors.clay }]} accessibilityLiveRegion="polite">
+            {needsAmount ? 'Enter an amount first' : repeating ? 'Same as last time' : 'Tap what it was for to save'}
+          </Text>
+          <ScrollView
+            // Back to the first item when the row switches between the two lists.
+            key={`${type}-${repeating}`}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.edgeToEdge}
+            contentContainerStyle={styles.items}
+          >
+            {repeating
+              ? recent.map((t) => (
+                  <Pressable
+                    key={t.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Save again: ${t.description}, ${formatMoneyForLedger(t.amount, t.ledgerId)}`}
+                    onPress={() =>
+                      save({ amount: t.amount, description: t.description, category: t.category, ledgerId: t.ledgerId })
+                    }
+                    style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
+                  >
+                    <RotateCcw size={13} color={colors.stone500} />
+                    <View style={styles.itemCopy}>
+                      <Text style={styles.itemName} numberOfLines={1}>
+                        {t.description}
                       </Text>
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-            <Pressable
-              accessibilityRole="button"
-              onPress={openForm}
-              style={({ pressed }) => [styles.item, styles.itemOther, pressed && { opacity: 0.7 }]}
-            >
-              <Pencil size={13} color={colors.rust} />
-              <Text style={[styles.itemName, { color: colors.rust }]}>Something else</Text>
-            </Pressable>
+                      <Text style={styles.itemMeta}>{formatMoneyForLedger(t.amount, t.ledgerId)}</Text>
+                    </View>
+                  </Pressable>
+                ))
+              : items.map((item) => {
+                  const target = ledgerFor(item.ledgerId);
+                  return (
+                    <Pressable
+                      key={item.name}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Save as ${item.name}, ${target?.name ?? ''}`}
+                      onPress={() => saveItem(item.name, item.category, item.ledgerId)}
+                      style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
+                    >
+                      <View style={[styles.dot, { backgroundColor: colorFor(item.category, customCategories) }]} />
+                      <View style={styles.itemCopy}>
+                        <Text style={styles.itemName} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        {target && target.id !== ledger?.id ? (
+                          <Text style={styles.itemMeta} numberOfLines={1}>
+                            {target.name}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+          </ScrollView>
+
+          <View style={styles.pad}>
+            {PAD_KEYS.map((padKey) => (
+              <Pressable
+                key={padKey}
+                accessibilityRole="button"
+                accessibilityLabel={padKey === 'back' ? 'Delete' : padKey === '.' ? 'Point' : padKey}
+                onPress={() => press(padKey)}
+                onLongPress={padKey === 'back' ? () => setAmount('') : undefined}
+                style={({ pressed }) => [styles.padKey, pressed && { backgroundColor: colors.chip }]}
+              >
+                {padKey === 'back' ? (
+                  <Delete size={22} color={colors.inkSoft} />
+                ) : (
+                  <Text style={styles.padLabel} maxFontSizeMultiplier={1.2}>
+                    {padKey}
+                  </Text>
+                )}
+              </Pressable>
+            ))}
           </View>
 
-          {recent.length > 0 && amount === '' ? (
-            <View style={styles.recent}>
-              <Text style={styles.recentTitle}>Same as last time</Text>
-              {recent.map((t) => (
-                <Pressable
-                  key={t.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Save again: ${t.description}, ${formatMoneyForLedger(t.amount, t.ledgerId)}`}
-                  onPress={() =>
-                    save({ amount: t.amount, description: t.description, category: t.category, ledgerId: t.ledgerId })
-                  }
-                  style={({ pressed }) => [styles.recentRow, pressed && { opacity: 0.7 }]}
-                >
-                  <RotateCcw size={14} color={colors.stone500} />
-                  <Text style={styles.recentName} numberOfLines={1}>
-                    {t.description}
-                  </Text>
-                  <Text style={styles.recentAmount}>{formatMoneyForLedger(t.amount, t.ledgerId)}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-
           <View style={styles.links}>
-            <Pressable accessibilityRole="button" onPress={onTransfer} style={styles.link}>
-              <ArrowLeftRight size={14} color={colors.stone500} />
-              <Text style={styles.linkLabel}>Move between accounts</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={onImport} style={styles.link}>
-              <MessageSquareText size={14} color={colors.stone500} />
-              <Text style={styles.linkLabel}>Import payments</Text>
-            </Pressable>
+            {[
+              { label: 'Something else', Icon: Pencil, onPress: openForm },
+              { label: 'Transfer', Icon: ArrowLeftRight, onPress: onTransfer },
+              { label: 'Import', Icon: MessageSquareText, onPress: onImport },
+            ].map(({ label, Icon, onPress }) => (
+              <Pressable key={label} accessibilityRole="button" onPress={onPress} style={styles.link}>
+                <Icon size={14} color={colors.rust} />
+                <Text style={styles.linkLabel}>{label}</Text>
+              </Pressable>
+            ))}
           </View>
         </ScrollView>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -280,7 +313,7 @@ const createStyles = (colors: any) =>
     root: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {
-      maxHeight: '92%',
+      maxHeight: '94%',
       flexShrink: 1,
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,
@@ -288,69 +321,71 @@ const createStyles = (colors: any) =>
       borderWidth: 1,
       borderColor: colors.borderSoft,
       paddingTop: 18,
+    },
+    head: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       paddingHorizontal: 20,
     },
-    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     typeRow: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: 999, padding: 3 },
     typeButton: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
     typeLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
-    amountRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginTop: 16,
-      paddingBottom: 6,
-      borderBottomWidth: 1.5,
-      borderBottomColor: colors.rust,
-    },
-    // Same size as the number, so the two line up on every phone.
-    amountSign: { fontFamily: fonts.displayLight, fontSize: 40, color: colors.stone500 },
-    amountInput: {
-      flex: 1,
-      minWidth: 0,
-      padding: 0,
-      // The line below marks the field, so browsers need not draw a box around it.
-      ...(Platform.OS === 'web' ? { outlineStyle: 'none' as 'solid' } : null),
+    scroll: { flexGrow: 0, flexShrink: 1 },
+    scrollContent: { paddingHorizontal: 20, paddingBottom: 24 },
+    amount: {
+      marginTop: 14,
+      textAlign: 'center',
       fontFamily: fonts.displayLight,
-      fontSize: 40,
+      fontSize: 52,
+      lineHeight: 64,
       color: colors.ink,
     },
-    hint: { fontFamily: fonts.body, fontSize: 13, color: colors.stone500, marginTop: 10, marginBottom: 14 },
-    scroll: { flexGrow: 0, flexShrink: 1 },
-    scrollContent: { gap: 16, paddingBottom: 32 },
-    accounts: { gap: 8 },
+    amountSign: { color: colors.stone500 },
+    // Rows reach the sheet's edges, so it shows that there is more to swipe to.
+    edgeToEdge: { marginHorizontal: -20, flexGrow: 0 },
+    accounts: { gap: 8, paddingHorizontal: 20 },
     account: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      height: 34,
+      paddingHorizontal: 14,
+      borderRadius: 17,
       borderWidth: 1,
       borderColor: colors.borderSoft,
     },
-    accountLabel: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.stone500 },
-    items: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    accountPicked: { alignSelf: 'center' },
+    accountLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
+    hint: {
+      marginTop: 14,
+      marginBottom: 8,
+      textAlign: 'center',
+      fontFamily: fonts.body,
+      fontSize: 13,
+      color: colors.stone500,
+    },
+    items: { gap: 8, paddingHorizontal: 20 },
     item: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      minHeight: 44,
-      maxWidth: '100%',
-      paddingHorizontal: 14,
-      borderRadius: 14,
+      height: 52,
+      maxWidth: 220,
+      paddingHorizontal: 16,
+      borderRadius: 16,
       backgroundColor: colors.paper,
       borderWidth: 1,
       borderColor: colors.borderSoft,
     },
-    itemOther: { borderStyle: 'dashed' },
     itemCopy: { flexShrink: 1 },
     itemName: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink },
     itemMeta: { fontFamily: fonts.body, fontSize: 11, color: colors.stone500 },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    recent: { gap: 2 },
-    recentTitle: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.stone500, marginBottom: 4 },
-    recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-    recentName: { flex: 1, minWidth: 0, fontFamily: fonts.body, fontSize: 14, color: colors.ink },
-    recentAmount: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.ink },
-    links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
-    link: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
-    linkLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.stone500 },
+    pad: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 },
+    padKey: { width: '33.33%', height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+    padLabel: { fontFamily: fonts.bodyMedium, fontSize: 24, color: colors.ink },
+    links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 22, marginTop: 6 },
+    link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+    linkLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.rust },
   });
