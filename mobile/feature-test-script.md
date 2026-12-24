@@ -42,7 +42,7 @@ Users can move money between two accounts without treating the movement as incom
 ### Test Case 1: Create A Same-Currency Transfer
 
 1. Tap the floating `+` button.
-2. Choose `Transfer between accounts`.
+2. Choose `Move between accounts`.
 3. Pick a `From` account and a different `To` account.
 4. Enter an amount.
 5. Pick a date.
@@ -104,7 +104,7 @@ Expected result:
 ### Evolution Notes
 
 - Transfers are stored as linked debit/credit transactions with a shared `transferPairId`.
-- The floating add button now lets the user choose income/expense or account transfer.
+- The floating add button opens quick add, which also links to transfers and importing.
 - All Accounts collapses a transfer pair into one recent-entry row to avoid duplicate visual noise.
 - Cross-currency transfers auto-convert when rates are available and require a manual received amount when rates are missing.
 
@@ -704,9 +704,18 @@ Expected: both phones show the same total. With app lock on, the update appears 
 3. On `Projections`, check that the graph starts at your real total balance.
 4. Check that entries dated the 1st and the last day of a month land in the right month.
 
+## Quick add
+
+1. Tap `+`. The number keyboard opens by itself, and items can still be scrolled and tapped above it.
+2. Tap `Electricity` without an amount. Nothing is saved and it asks for the amount.
+3. Type `12.50` and tap `Electricity`. It saves, and a message offers `Edit` and `Undo`.
+4. Tap `Undo`. The entry and its effect on the balance are gone.
+5. With accounts in two currencies, choose the other account. The symbol changes and the entry goes there.
+6. Tap `+`, then an entry under `Same as last time`. It is saved again, dated today.
+
 ## Entry Sheet Keyboard
 
-1. Tap `+`, then `Income or expense`. Type an amount, then a description, switching between the two fields several times.
+1. Tap `+`, then `Something else`. Type an amount, then a description, switching between the two fields several times.
 2. Repeat for income, and while editing an existing entry.
 
 Expected: the sheet moves up once when the keyboard opens and stays still while typing. `Save` stays visible above the keyboard. On Android, the back button closes the keyboard.

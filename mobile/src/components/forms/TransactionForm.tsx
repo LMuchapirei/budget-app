@@ -21,11 +21,13 @@ import { fonts, CATEGORIES, colorFor } from '../../theme';
 import { formatISODate } from '../../utils/recurring';
 import { Field, AddCategorySheet } from './AddCategorySheet';
 import { DatePickerSheet } from './DatePickerSheet';
+import type { EntryDraft } from './QuickAddSheet';
+import { parseAmount } from '../../utils/quickItems';
 
 interface TransactionFormProps {
   onClose: () => void;
   transaction?: Transaction | null;
-  initialType?: TxType;
+  draft?: EntryDraft | null;
 }
 
 type DatePickerTarget = 'transaction' | 'recurringStart' | 'recurringEnd';
@@ -40,7 +42,7 @@ function formatDateLabel(iso: string) {
   });
 }
 
-export function TransactionForm({ onClose, transaction, initialType }: TransactionFormProps) {
+export function TransactionForm({ onClose, transaction, draft }: TransactionFormProps) {
   const { colors } = useTheme();
   const {
     addTransaction,
@@ -62,13 +64,14 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
   }, [activeLedgers, ledgers, transaction?.ledgerId]);
   const preferredLedgerId =
     transaction?.ledgerId ??
+    draft?.ledgerId ??
     (activeLedgerId === ALL_LEDGER_ID
       ? selectableLedgers[0]?.id
       : activeLedgerId) ??
     selectableLedgers[0]?.id;
 
-  const [type, setType] = useState<TxType>(transaction?.type ?? initialType ?? 'expense');
-  const [amount, setAmount] = useState(transaction ? String(transaction.amount) : '');
+  const [type, setType] = useState<TxType>(transaction?.type ?? draft?.type ?? 'expense');
+  const [amount, setAmount] = useState(transaction ? String(transaction.amount) : draft?.amount ?? '');
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [category, setCategory] = useState<Category>(transaction?.category ?? 'Food');
   const [ledgerId, setLedgerId] = useState(preferredLedgerId);
@@ -115,9 +118,11 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
 
   const handleSubmit = () => {
     Keyboard.dismiss();
-    const n = Number(amount);
+    const n = parseAmount(amount);
     const targetLedgerId = ledgerId ?? selectableLedgers[0]?.id;
-    if (!amount || !description.trim() || !targetLedgerId || Number.isNaN(n) || n <= 0) return;
+    if (n === null || !targetLedgerId) return;
+    // The category says enough when nothing was typed.
+    const name = description.trim() || category;
     const interval = Math.max(1, Number(recurringInterval) || 1);
     const reminder = Math.max(0, Number(reminderDaysBefore) || 0);
     const recurringSchedule: RecurringSchedule | undefined = recurring
@@ -137,7 +142,7 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
         ...transaction,
         type,
         amount: n,
-        description: description.trim(),
+        description: name,
         category,
         ledgerId: targetLedgerId,
         date,
@@ -148,7 +153,7 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
       addTransaction({
         type,
         amount: n,
-        description: description.trim(),
+        description: name,
         category,
         ledgerId: targetLedgerId,
         date,
@@ -292,7 +297,7 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
             </View>
           </Field>
 
-          <Field label="Description">
+          <Field label="Description (optional)">
             <TextInput
               value={description}
               onChangeText={setDescription}
@@ -522,10 +527,10 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
 
         <Pressable
           onPress={handleSubmit}
-          disabled={!amount || !description.trim() || !selectedLedger}
+          disabled={parseAmount(amount) === null || !selectedLedger}
           style={({ pressed }) => [
             styles.submit,
-            (!amount || !description.trim() || !selectedLedger) && styles.submitDisabled,
+            (parseAmount(amount) === null || !selectedLedger) && styles.submitDisabled,
             pressed && { opacity: 0.85 },
           ]}
         >

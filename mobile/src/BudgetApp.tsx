@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   Modal,
-  Text,
 } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -43,12 +42,11 @@ import {
   DMSans_500Medium,
   DMSans_600SemiBold,
 } from '@expo-google-fonts/dm-sans';
-import { ArrowLeftRight, MessageSquareText, Plus, X } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { BudgetProvider, useBudget } from './context/BudgetContext';
-import { fonts } from './theme';
-import type { Transaction, ViewTab } from './types';
+import type { Transaction, TxType, ViewTab } from './types';
 
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
@@ -60,19 +58,20 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { TransactionForm } from './components/forms/TransactionForm';
 import { TransferForm } from './components/forms/TransferForm';
 import { ImportPaymentsSheet } from './components/forms/ImportPaymentsSheet';
+import { QuickAddSheet, type EntryDraft } from './components/forms/QuickAddSheet';
+import { SavedToast } from './components/SavedToast';
 import { QuickActionsSheet } from './components/forms/QuickActionsSheet';
 import { LockScreen } from './components/LockScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { ReloadContext } from './context/ReloadContext';
 import { OnboardingProvider } from './context/OnboardingContext';
-import { canReadSms } from './services/smsInbox';
 import { storage } from './services/storage';
 import { useSharedText } from './components/sharing/useSharedText';
 import { useOpenedUpdate } from './components/sharing/useOpenedUpdate';
 
 function Layout() {
   const { colors, theme, navStyle } = useTheme();
-  const { loading } = useBudget();
+  const { loading, transactions } = useBudget();
   const { isLocked } = useLock();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -85,15 +84,16 @@ function Layout() {
   }, [view]);
 
   const [showForm, setShowForm] = useState(false);
-  const [showCreateMenu, setShowCreateMenu] = useState(false);
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickAddType, setQuickAddType] = useState<TxType>('expense');
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [showTransferForm, setShowTransferForm] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [editingTransferPairId, setEditingTransferPairId] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState<string | null>(null);
   const [showQuickActions, setShowQuickActions] = useState(false);
-  const [quickActionInitialType, setQuickActionInitialType] =
-    useState<'expense' | 'income' | null>(null);
+  const [entryDraft, setEntryDraft] = useState<EntryDraft | null>(null);
 
   // `undefined` while we're hydrating; null = never onboarded; ISO timestamp = onboarded.
   // `forceOnboarding` is set from Settings to replay the intro after the user is onboarded.
@@ -123,7 +123,7 @@ function Layout() {
 
   // An opened update waits for any form in progress to be closed first.
   const { update, clearUpdate } = useOpenedUpdate();
-  const formOpen = showForm || showCreateMenu || showTransferForm || showQuickActions || showImport;
+  const formOpen = showForm || showQuickAdd || showTransferForm || showQuickActions || showImport;
   const openedUpdate = formOpen ? null : update;
   useEffect(() => {
     if (openedUpdate) setView('dashboard');
@@ -132,7 +132,7 @@ function Layout() {
   // The same goes for text sent from an email or message. The import sheet
   // itself does not count: new text replaces what it was showing.
   const { text: sharedText, clearText } = useSharedText();
-  const otherFormOpen = showForm || showCreateMenu || showTransferForm || showQuickActions;
+  const otherFormOpen = showForm || showQuickAdd || showTransferForm || showQuickActions;
   useEffect(() => {
     if (!sharedText || otherFormOpen || loading || onboardedAt === undefined || showingOnboarding) return;
     if (isLocked) {
@@ -145,22 +145,29 @@ function Layout() {
     clearText();
   }, [sharedText, otherFormOpen, loading, onboardedAt, showingOnboarding, isLocked]);
 
-  const openTransactionForm = (
-    transaction: Transaction | null = null,
-    type: 'expense' | 'income' | null = null,
-  ) => {
-    setShowCreateMenu(false);
+  const openQuickAdd = (type: TxType) => {
+    setSavedId(null);
+    setQuickAddType(type);
+    setShowQuickAdd(true);
+  };
+
+  const openTransactionForm = (transaction: Transaction | null, draft: EntryDraft | null = null) => {
+    setShowQuickAdd(false);
+    setSavedId(null);
     setEditingTransaction(transaction);
-    setQuickActionInitialType(type);
+    setEntryDraft(draft);
     setShowForm(true);
   };
 
   const openTransferForm = (pairId: string | null = null) => {
-    setShowCreateMenu(false);
+    setShowQuickAdd(false);
+    setSavedId(null);
     setEditingTransaction(null);
     setEditingTransferPairId(pairId);
     setShowTransferForm(true);
   };
+
+  const savedEntry = savedId ? transactions.find((t) => t.id === savedId) : undefined;
 
   if (loading || onboardedAt === undefined) {
     return (
@@ -225,88 +232,40 @@ function Layout() {
       {view !== 'settings' && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add entry or transfer"
-          onPress={() => {
-            setShowCreateMenu(true);
-          }}
+          accessibilityLabel="Add money spent or received"
+          onPress={() => openQuickAdd('expense')}
           style={({ pressed }) => [styles.fab, bottomNav && styles.fabAboveNav, pressed && { opacity: 0.85 }]}
         >
           <Plus size={28} color="#fff" strokeWidth={2} />
         </Pressable>
       )}
+      {savedEntry && (
+        <SavedToast
+          transaction={savedEntry}
+          onEdit={() => openTransactionForm(savedEntry)}
+          onDone={() => setSavedId(null)}
+        />
+      )}
       </View>
 
       {bottomNav && <BottomNav view={view} setView={setView} />}
 
-      <Modal
-        visible={showCreateMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowCreateMenu(false)}
-      >
-        <View style={styles.menuRoot}>
-          <Pressable style={styles.menuBackdrop} onPress={() => setShowCreateMenu(false)} />
-          <View style={styles.menuSheet}>
-            <View style={styles.menuHandle} />
-            <View style={styles.menuHead}>
-              <Text style={styles.menuTitle}>Add money movement</Text>
-              <Pressable onPress={() => setShowCreateMenu(false)} hitSlop={8}>
-                <X size={20} color={colors.stone500} />
-              </Pressable>
-            </View>
-
-            <Pressable
-              onPress={() => openTransactionForm(null)}
-              style={({ pressed }) => [styles.menuOption, pressed && { opacity: 0.85 }]}
-            >
-              <View style={styles.menuIcon}>
-                <Plus size={18} color={colors.rust} />
-              </View>
-              <View style={styles.menuCopy}>
-                <Text style={styles.menuOptionTitle}>Income or expense</Text>
-                <Text style={styles.menuOptionMeta}>
-                  Record money earned, spent, or scheduled.
-                </Text>
-              </View>
-            </Pressable>
-
-            <Pressable
-              onPress={() => openTransferForm(null)}
-              style={({ pressed }) => [styles.menuOption, pressed && { opacity: 0.85 }]}
-            >
-              <View style={styles.menuIcon}>
-                <ArrowLeftRight size={18} color={colors.rust} />
-              </View>
-              <View style={styles.menuCopy}>
-                <Text style={styles.menuOptionTitle}>Transfer between accounts</Text>
-                <Text style={styles.menuOptionMeta}>
-                  Move funds without counting it as income or spending.
-                </Text>
-              </View>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setShowCreateMenu(false);
-                setImportText(null);
-                setShowImport(true);
-              }}
-              style={({ pressed }) => [styles.menuOption, pressed && { opacity: 0.85 }]}
-            >
-              <View style={styles.menuIcon}>
-                <MessageSquareText size={18} color={colors.rust} />
-              </View>
-              <View style={styles.menuCopy}>
-                <Text style={styles.menuOptionTitle}>Import payments</Text>
-                <Text style={styles.menuOptionMeta}>
-                  {canReadSms ? 'Find them in your SMS, or paste a message.' : 'Paste a payment SMS or email.'}
-                </Text>
-              </View>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+      <QuickAddSheet
+        visible={showQuickAdd}
+        initialType={quickAddType}
+        onClose={() => setShowQuickAdd(false)}
+        onSaved={(id) => {
+          setShowQuickAdd(false);
+          setSavedId(id);
+        }}
+        onOpenForm={(draft) => openTransactionForm(null, draft)}
+        onTransfer={() => openTransferForm(null)}
+        onImport={() => {
+          setShowQuickAdd(false);
+          setImportText(null);
+          setShowImport(true);
+        }}
+      />
 
       <Modal
         visible={showForm}
@@ -320,10 +279,10 @@ function Layout() {
         {showForm && (
           <TransactionForm
             transaction={editingTransaction}
-            initialType={quickActionInitialType ?? undefined}
+            draft={entryDraft}
             onClose={() => {
               setEditingTransaction(null);
-              setQuickActionInitialType(null);
+              setEntryDraft(null);
               setShowForm(false);
             }}
           />
@@ -333,8 +292,8 @@ function Layout() {
       <QuickActionsSheet
         visible={showQuickActions}
         onClose={() => setShowQuickActions(false)}
-        onOpenAddExpense={() => openTransactionForm(null, 'expense')}
-        onOpenAddIncome={() => openTransactionForm(null, 'income')}
+        onOpenAddExpense={() => openQuickAdd('expense')}
+        onOpenAddIncome={() => openQuickAdd('income')}
         onOpenTransfer={() => openTransferForm(null)}
         onNavigate={(target) => setView(target)}
         onSelectTransaction={(t) => {
@@ -394,70 +353,6 @@ const createStyles = (colors: any) =>
       elevation: 6,
     },
     fabAboveNav: { bottom: 20 },
-    menuRoot: { flex: 1, justifyContent: 'flex-end' },
-    menuBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
-    menuSheet: {
-      backgroundColor: colors.cream,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      padding: 24,
-      paddingBottom: 34,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-      gap: 14,
-    },
-    menuHandle: {
-      alignSelf: 'center',
-      width: 44,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.chip,
-      marginTop: -8,
-      marginBottom: 2,
-    },
-    menuHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-      marginBottom: 2,
-    },
-    menuTitle: {
-      fontFamily: fonts.displayLight,
-      fontSize: 24,
-      color: colors.ink,
-    },
-    menuOption: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 14,
-      padding: 16,
-      borderRadius: 18,
-      backgroundColor: colors.paper,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-    },
-    menuIcon: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.chip,
-    },
-    menuCopy: { flex: 1, minWidth: 0 },
-    menuOptionTitle: {
-      fontFamily: fonts.bodySemibold,
-      fontSize: 15,
-      color: colors.ink,
-    },
-    menuOptionMeta: {
-      fontFamily: fonts.body,
-      fontSize: 12,
-      lineHeight: 17,
-      color: colors.stone500,
-      marginTop: 2,
-    },
   });
 
 import { LockProvider, useLock } from './context/LockContext';

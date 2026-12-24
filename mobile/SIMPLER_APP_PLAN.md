@@ -1,6 +1,6 @@
 # A simpler, more useful app
 
-Status: steps 0 and 1 are built. The rest is a plan.
+Status: steps 0 to 2 are built. The rest is a plan.
 
 **The idea:** adding something should take an amount and one tap. Everything
 else is optional, filled in for you, or found later. Everything stays on the
@@ -12,7 +12,7 @@ phone: no server, no sign-up.
 | --- | --- | --- |
 | 0 | "Ledger" becomes "Account" or "Home"; FBC example removed | Done |
 | 1 | New name: Homwe | Done |
-| 2 | Quick add | The biggest cut in effort |
+| 2 | Quick add | Done. Not yet tested on a phone |
 | 3 | Details on an entry | Builds on the items from step 2 |
 | 4 | Calmer Home screen | Easier to judge once adding is quick |
 | 5 | Features others charge for | One at a time, starting with subscriptions |
@@ -38,18 +38,19 @@ unreadable, and a new package ID would be a different app to the stores.
 
 ## 2. Quick add
 
-Today a new entry needs an amount and a typed description, with category,
+Before this, a new entry needed an amount and a typed description, with category,
 account, date and schedule all on the same screen.
 
 1. Tap **+** and the number pad opens straight away.
 2. Type the amount.
 3. Tap an item: *Electricity*, *Groceries*, *Medical cover*, *Taxi*. It is saved.
 
-- Items you use most come first. Each one remembers its category and account.
+- Items you use most come first. Each one remembers its category and account,
+  unless that account is in another currency than the amount typed.
 - Description becomes optional. The item name is used when it is empty.
 - Date is today and the account is the last one used. Both sit under **More**,
   with the schedule.
-- After saving, a short message offers **Undo** and **Add details**.
+- After saving, a short message offers **Undo** and **Edit**. Step 3 adds details there.
 - "Same as last time" repeats an earlier entry in one tap.
 
 ## 3. Details on an entry

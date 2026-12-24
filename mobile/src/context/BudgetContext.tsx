@@ -132,7 +132,8 @@ interface BudgetContextValue {
   setDefaultLedger: (id: string) => void;
   ledgerTransactionCount: (id: string) => number;
   ledgerOpeningBalance: (id: string) => number;
-  addTransaction: (t: Omit<Transaction, 'id'>) => void;
+  /** Returns the new entry's id. */
+  addTransaction: (t: Omit<Transaction, 'id'>) => string;
   /** Add several at once. Calling addTransaction in a loop would keep only the last. */
   addTransactions: (items: Omit<Transaction, 'id'>[]) => void;
   updateTransaction: (t: Transaction) => void;
@@ -684,8 +685,9 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     const ledgerId =
       t.ledgerId ??
       (activeLedgerId === ALL_LEDGER_ID ? DEFAULT_LEDGER_ID : activeLedgerId);
-    const next = [{ ...t, ledgerId, id: Date.now().toString() }, ...transactions];
-    persistTransactions(next);
+    const id = Date.now().toString();
+    persistTransactions([{ ...t, ledgerId, id }, ...transactions]);
+    return id;
   };
 
   const addTransactions = (items: Omit<Transaction, 'id'>[]) => {
