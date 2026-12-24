@@ -12,7 +12,9 @@ const MAX_JSON_BYTES = 1024 * 1024;
 
 export class ShareCodeError extends Error {}
 
-const DAMAGED = 'That code could not be read. Ask them to show it again.';
+const DAMAGED = 'That update is damaged. Ask them to share it again.';
+const OTHER_VERSION =
+  'This update is from a different version of the app. Update both phones and try again.';
 
 // --- text encoding ---------------------------------------------------------
 
@@ -214,9 +216,50 @@ function parse(json: string): SharedBudgetCore {
 
 // --- frames ----------------------------------------------------------------
 
+function pack(shared: SharedBudgetCore): string {
+  return toBase64Url(deflateSync(strToU8(serialize(shared)), { level: 9 }));
+}
+
+function unpack(version: string, sum: string, body: string): SharedBudgetCore {
+  if (Number(version) !== VERSION) throw new ShareCodeError(OTHER_VERSION);
+  if (checksum(body) !== sum) throw new ShareCodeError(DAMAGED);
+  let json: string;
+  try {
+    json = strFromU8(inflateLimited(fromBase64Url(body)));
+  } catch {
+    throw new ShareCodeError(DAMAGED);
+  }
+  return parse(json);
+}
+
+const FILE_TYPE = 'the-budget-shared-update';
+
+/** The same data as the QR codes, as one small file to send in a message. */
+export function encodeFile(shared: SharedBudgetCore): string {
+  const body = pack(shared);
+  return JSON.stringify({ type: FILE_TYPE, version: VERSION, checksum: checksum(body), data: body });
+}
+
+export function decodeFile(content: string): SharedBudgetCore {
+  let file: Record<string, unknown> | null;
+  try {
+    file = JSON.parse(content);
+  } catch {
+    file = null;
+  }
+  if (
+    file?.type !== FILE_TYPE ||
+    typeof file.checksum !== 'string' ||
+    typeof file.data !== 'string'
+  ) {
+    throw new ShareCodeError('That file is not a shared budget update.');
+  }
+  return unpack(String(file.version), file.checksum, file.data);
+}
+
 /** Split a shared budget into the text of one or more QR codes. */
 export function encodeFrames(shared: SharedBudgetCore): string[] {
-  const body = toBase64Url(deflateSync(strToU8(serialize(shared)), { level: 9 }));
+  const body = pack(shared);
   const total = Math.ceil(body.length / FRAME_CHARS);
   if (total > MAX_FRAMES) {
     throw new ShareCodeError('This budget has too much activity to fit in QR codes.');
@@ -252,9 +295,7 @@ export class FrameCollector {
     const match = /^BGT(\d{1,4}):([0-9a-f]{8}):(\d{1,3}):(\d{1,3}):([A-Za-z0-9_-]+)$/.exec(scanned);
     if (!match) return { kind: 'ignored' };
     if (Number(match[1]) !== VERSION) {
-      throw new ShareCodeError(
-        'This code is from a different version of the app. Update both phones and try again.',
-      );
+      throw new ShareCodeError(OTHER_VERSION);
     }
     const [, , sum, rawIndex, rawTotal, chunk] = match;
     const index = Number(rawIndex);
@@ -275,13 +316,6 @@ export class FrameCollector {
 
     const body = Array.from({ length: total }, (_, i) => this.frames.get(i + 1)).join('');
     this.reset();
-    if (checksum(body) !== sum) throw new ShareCodeError(DAMAGED);
-    let json: string;
-    try {
-      json = strFromU8(inflateLimited(fromBase64Url(body)));
-    } catch {
-      throw new ShareCodeError(DAMAGED);
-    }
-    return { kind: 'done', shared: parse(json) };
+    return { kind: 'done', shared: unpack(match[1], sum, body) };
   }
 }

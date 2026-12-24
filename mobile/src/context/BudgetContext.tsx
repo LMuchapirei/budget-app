@@ -61,6 +61,7 @@ import {
 } from '../services/scheduledNotifications';
 import { clearEvidenceFiles, deleteEvidenceFile } from '../services/paymentEvidenceFiles';
 import { paymentEvidenceId } from '../utils/paymentEvidence';
+import { clearUpdateFiles } from '../services/sharedBudgets/files';
 import { newShareId } from '../services/sharedBudgets/ids';
 import {
   LIMITS as SHARE_LIMITS,
@@ -1032,6 +1033,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   const clearAllData = async () => {
     await cancelAllOccurrenceReminders();
     await clearEvidenceFiles();
+    await clearUpdateFiles().catch(console.error);
     await storage.clearAllData();
     setTransactions([]);
     setTransactionEditHistory([]);

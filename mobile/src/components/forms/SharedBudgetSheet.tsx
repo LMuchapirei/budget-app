@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -18,6 +18,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { useBudget } from '../../context/BudgetContext';
 import type { MemberSpending } from '../../context/BudgetContext';
 import { encodeFrames, ShareCodeError } from '../../services/sharedBudgets/codec';
+import {
+  fileErrorMessage,
+  pickUpdateFile,
+  sendUpdateFile,
+} from '../../services/sharedBudgets/files';
 import { LIMITS, monthKey, shiftMonth } from '../../services/sharedBudgets/model';
 import type { Budget, Category, SharedBudget, SharedBudgetCore } from '../../types';
 import { CATEGORIES, fonts } from '../../theme';
@@ -29,20 +34,26 @@ type Step =
   | { name: 'start' }
   | { name: 'details' }
   | { name: 'show'; frames: string[]; hint: string }
+  | { name: 'receive' }
   | { name: 'scan' }
-  | { name: 'join'; incoming: SharedBudgetCore }
-  | { name: 'result'; title: string; body: string; canShow: boolean };
+  | { name: 'join'; incoming: SharedBudgetCore; from: 'file' | 'code' }
+  | { name: 'result'; title: string; body: string; canReply: boolean };
 
 const TITLES: Record<Step['name'], string> = {
   start: 'Share budget',
   details: 'Shared budget',
   show: 'Show your code',
+  receive: 'Join a shared budget',
   scan: 'Scan their code',
   join: 'Join shared budget',
   result: 'Sync',
 };
 
-const SHOW_HINT = 'Ask the other person to tap “Scan a shared budget” and point their camera here.';
+const SHOW_HINT =
+  'Ask the other person to tap “Join a shared budget”, then “Scan a QR code”, and point their camera here.';
+const OPEN_HINT =
+  'They tap the file in the chat and open it with The Budget. If that is not offered, they save the file, tap “Join a shared budget” and choose it there.';
+const SEND_LABEL = 'Send on WhatsApp or another app';
 
 function joinNames(names: string[]) {
   return names.length < 2
@@ -61,8 +72,10 @@ function formatUpdated(seconds: number) {
 
 interface SharedBudgetSheetProps {
   visible: boolean;
-  /** The budget to share or manage, or null to scan someone else's. */
+  /** The budget to share or manage, or null to receive someone else's. */
   budgetId: string | null;
+  /** An update that was opened from another app. */
+  incoming?: SharedBudgetCore;
   onClose: () => void;
   onEditBudget: (budget: Budget) => void;
 }
@@ -70,6 +83,7 @@ interface SharedBudgetSheetProps {
 export function SharedBudgetSheet({
   visible,
   budgetId,
+  incoming: opened,
   onClose,
   onEditBudget,
 }: SharedBudgetSheetProps) {
@@ -95,7 +109,7 @@ export function SharedBudgetSheet({
     formatReportingMoney,
   } = useBudget();
 
-  const [step, setStep] = useState<Step>({ name: 'scan' });
+  const [step, setStep] = useState<Step>({ name: 'receive' });
   // Scanning can lead to a different budget from the one the sheet opened with.
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
@@ -104,6 +118,7 @@ export function SharedBudgetSheet({
   const [ledgerId, setLedgerId] = useState<string | undefined>(undefined);
   const [lastMonth, setLastMonth] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const filesBusy = useRef(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -113,10 +128,11 @@ export function SharedBudgetSheet({
     setLedgerId(undefined);
     setLastMonth(false);
     setExpanded(null);
-    if (!budgetId) setStep({ name: 'scan' });
+    if (opened) handleIncoming(opened, 'file');
+    else if (!budgetId) setStep({ name: 'receive' });
     else setStep(sharedForBudget(budgetId) ? { name: 'details' } : { name: 'start' });
     // Only when the sheet opens: later changes must not throw away the step.
-  }, [visible, budgetId]);
+  }, [visible, budgetId, opened]);
 
   const expenseCategories = useMemo<Category[]>(
     () => [
@@ -150,14 +166,43 @@ export function SharedBudgetSheet({
     if (currentId) show(publishSharedBudget(currentId));
   };
 
-  const handleScanned = (incoming: SharedBudgetCore) => {
+  /** One file dialog at a time: a second request while one is open fails. */
+  const withFiles = async (task: () => Promise<void>) => {
+    if (filesBusy.current) return;
+    filesBusy.current = true;
+    try {
+      await task();
+    } catch (error) {
+      Alert.alert('Can’t use this file', fileErrorMessage(error));
+    } finally {
+      filesBusy.current = false;
+    }
+  };
+
+  const send = (next: SharedBudget | null) => {
+    if (!next) return;
+    const me = next.members.find((m) => m.id === shareProfile?.id)?.name ?? displayName.trim();
+    withFiles(() => sendUpdateFile(next, me));
+  };
+
+  const sendMine = () => {
+    if (currentId) send(publishSharedBudget(currentId));
+  };
+
+  const openFile = () =>
+    withFiles(async () => {
+      const incoming = await pickUpdateFile();
+      if (incoming) latestHandler.current(incoming, 'file');
+    });
+
+  const handleIncoming = (incoming: SharedBudgetCore, from: 'file' | 'code') => {
     const result = receiveSharedBudget(incoming);
     if (result.status === 'unknown') {
       setCategory(
         expenseCategories.find((c) => c.toLowerCase() === incoming.name.toLowerCase()) ??
           expenseCategories[0],
       );
-      setStep({ name: 'join', incoming });
+      setStep({ name: 'join', incoming, from });
       return;
     }
     if (result.status === 'removed') {
@@ -165,7 +210,7 @@ export function SharedBudgetSheet({
         name: 'result',
         title: `You were removed from ${result.name}`,
         body: 'The owner removed you from this shared budget. It is now a personal budget on this phone, and the other members’ figures have been deleted from it.',
-        canShow: false,
+        canReply: false,
       });
       return;
     }
@@ -176,13 +221,16 @@ export function SharedBudgetSheet({
       body: `${
         result.updated.length > 0
           ? `New figures from ${joinNames(result.updated)}.`
-          : 'You already had everything in that code.'
-      } If they have not scanned your code yet, show it now so they get your spending too.`,
-      canShow: true,
+          : 'You already had everything in that update.'
+      } If they do not have your latest spending, send it back.`,
+      canReply: true,
     });
   };
+  // Picking a file takes a while, so use the handler with current data afterwards.
+  const latestHandler = useRef(handleIncoming);
+  latestHandler.current = handleIncoming;
 
-  const handleJoin = (incoming: SharedBudgetCore) => {
+  const handleJoin = (incoming: SharedBudgetCore, from: 'file' | 'code') => {
     const joined = joinSharedBudget(incoming, {
       displayName,
       category,
@@ -194,6 +242,15 @@ export function SharedBudgetSheet({
       return;
     }
     setCurrentId(joined.budgetId);
+    if (from === 'file') {
+      setStep({
+        name: 'result',
+        title: `You have joined ${joined.name}`,
+        body: 'One more step: send your update back, so your spending counts on their phone too. In a group chat, one message updates everyone.',
+        canReply: true,
+      });
+      return;
+    }
     show(
       joined,
       'You have joined. Now ask them to scan this code, so your spending counts on their phone too.',
@@ -246,8 +303,13 @@ export function SharedBudgetSheet({
     </Pressable>
   );
 
-  const secondary = (label: string, onPress: () => void) => (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.secondary}>
+  const secondary = (label: string, onPress: () => void, disabled = false) => (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={disabled}
+      style={[styles.secondary, disabled && { opacity: 0.4 }]}
+    >
       <Text style={styles.secondaryLabel}>{label}</Text>
     </Pressable>
   );
@@ -305,8 +367,7 @@ export function SharedBudgetSheet({
     <>
       <Text style={styles.copy}>
         Share your {budget?.category} budget with people you trust. Everyone’s spending counts
-        toward the same cap, and you sync by scanning each other’s codes. Nothing goes through a
-        server.
+        toward the same cap. You swap updates by message, or by QR code when you are together.
       </Text>
       {nameField}
       {notesSwitch(notes, setNotes)}
@@ -316,6 +377,22 @@ export function SharedBudgetSheet({
         {budget?.carryOver ? ' Carry-over will be turned off for this budget.' : ''}
       </Text>
       {primary(
+        SEND_LABEL,
+        () => {
+          if (!budget) return;
+          const started = startSharing(budget.id, displayName, notes);
+          if (!started) return;
+          setStep({
+            name: 'result',
+            title: 'Invite created',
+            body: `${OPEN_HINT} Then they send their update back, and you open it the same way.`,
+            canReply: true,
+          });
+          send(started);
+        },
+        !hasName,
+      )}
+      {secondary(
         'Show QR code',
         () => {
           if (budget) show(startSharing(budget.id, displayName, notes));
@@ -325,7 +402,7 @@ export function SharedBudgetSheet({
     </>
   );
 
-  const renderJoin = (incoming: SharedBudgetCore) => {
+  const renderJoin = (incoming: SharedBudgetCore, from: 'file' | 'code') => {
     const owner = incoming.members.find((m) => m.id === incoming.ownerId)?.name;
     const symbol = currencyOptionFromCode(incoming.currencyCode).symbol;
     const replaces = budgets.some((b) => b.category === category && b.ledgerId === ledgerId);
@@ -363,7 +440,7 @@ export function SharedBudgetSheet({
           accounts and balances are never shared.
           {replaces ? ` The shared cap replaces the one on your existing ${category} budget.` : ''}
         </Text>
-        {primary('Join budget', () => handleJoin(incoming), !hasName)}
+        {primary('Join budget', () => handleJoin(incoming, from), !hasName)}
       </>
     );
   };
@@ -439,9 +516,17 @@ export function SharedBudgetSheet({
           {chip('last', 'Last month', lastMonth, () => setLastMonth(true))}
         </View>
         <View style={{ gap: 10 }}>{spending.map(renderMember)}</View>
-        {primary('Show my code', showMine)}
-        {secondary('Scan their code', () => setStep({ name: 'scan' }))}
-        <Text style={styles.copy}>To sync fully, each of you scans the other’s code.</Text>
+        {primary(SEND_LABEL, sendMine)}
+        <Text style={styles.copy}>
+          Sends your latest spending. To get theirs, open the file they send you.
+        </Text>
+        {secondary('Open a file they sent', openFile)}
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>{secondary('Show my code', showMine)}</View>
+          <View style={{ flex: 1 }}>
+            {secondary('Scan their code', () => setStep({ name: 'scan' }))}
+          </View>
+        </View>
         {notesSwitch(shared.shareNotes, (next) => setShareNotes(shared.budgetId, next))}
         {isOwner && shared.removedMembers.length > 0 ? (
           <View style={{ gap: 8 }}>
@@ -475,11 +560,22 @@ export function SharedBudgetSheet({
       case 'details':
         return renderDetails();
       case 'join':
-        return renderJoin(step.incoming);
+        return renderJoin(step.incoming, step.from);
+      case 'receive':
+        return (
+          <>
+            <Text style={styles.copy}>
+              Got a budget file on WhatsApp? Tap it in the chat and open it with The Budget. If that
+              is not offered, save the file and choose it here.
+            </Text>
+            {primary('Choose a file', openFile)}
+            {secondary('Scan a QR code', () => setStep({ name: 'scan' }))}
+          </>
+        );
       case 'scan':
         return (
           <>
-            <BudgetScanner onScanned={handleScanned} />
+            <BudgetScanner onScanned={(incoming) => handleIncoming(incoming, 'code')} />
             {shared ? secondary('Show my code instead', showMine) : null}
           </>
         );
@@ -500,7 +596,8 @@ export function SharedBudgetSheet({
           <>
             <Text style={styles.panelTitle}>{step.title}</Text>
             <Text style={styles.copy}>{step.body}</Text>
-            {step.canShow ? primary('Show my code', showMine) : null}
+            {step.canReply ? primary(SEND_LABEL, sendMine) : null}
+            {step.canReply ? secondary('Show my code', showMine) : null}
             {secondary('Done', onClose)}
           </>
         );
@@ -520,8 +617,6 @@ export function SharedBudgetSheet({
             <Text style={styles.sheetTitle} numberOfLines={1}>
               {step.name === 'details' && shared
                 ? shared.name
-                : step.name === 'scan' && !shared
-                ? 'Scan a shared budget'
                 : TITLES[step.name]}
             </Text>
             <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close">

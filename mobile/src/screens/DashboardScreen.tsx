@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { ALL_LEDGER_ID, useBudget } from '../context/BudgetContext';
+import { useLock } from '../context/LockContext';
 import { AreaChart } from '../charts/AreaChart';
 import { MonthlySummary } from '../components/ui/MonthlySummary';
 import { Section, Empty, Legend } from '../components/ui/Layout';
@@ -35,6 +36,7 @@ import type {
   Goal,
   GoalProgress,
   LedgerAccount,
+  SharedBudgetCore,
   Transaction,
   TxType,
   FxRateStatus,
@@ -45,6 +47,9 @@ type EntryTab = 'all' | TxType | 'transfer';
 
 interface DashboardScreenProps {
   onEditTransaction: (t: Transaction) => void;
+  /** A shared budget update opened from another app. */
+  openedUpdate: SharedBudgetCore | null;
+  onUpdateHandled: () => void;
 }
 
 // iOS drops a modal that is presented while another is still sliding away.
@@ -90,7 +95,12 @@ function getAllAccountsMeta(
   return `Estimated in ${currencyCode}${date ? ` - rates ${date}` : ''}`;
 }
 
-export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
+export function DashboardScreen({
+  onEditTransaction,
+  openedUpdate,
+  onUpdateHandled,
+}: DashboardScreenProps) {
+  const { isLocked } = useLock();
   const { colors } = useTheme();
   const {
     scopedTransactions,
@@ -129,11 +139,36 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
   const [budgetSheet, setBudgetSheet] = useState<
     { mode: 'add' } | { mode: 'edit'; budget: Budget } | null
   >(null);
-  const [sharedSheet, setSharedSheet] = useState<{ budgetId: string | null } | null>(null);
+  const [sharedSheet, setSharedSheet] = useState<{
+    budgetId: string | null;
+    incoming?: SharedBudgetCore;
+  } | null>(null);
   const [goalSheet, setGoalSheet] = useState<
     { mode: 'add' } | { mode: 'edit'; goal: Goal } | null
   >(null);
   const [showCompletedGoals, setShowCompletedGoals] = useState(false);
+
+  const otherSheetOpen =
+    ledgerSheet !== null ||
+    budgetSheet !== null ||
+    goalSheet !== null ||
+    showArchivedSheet ||
+    showCompletedGoals;
+
+  useEffect(() => {
+    if (!openedUpdate || otherSheetOpen) return;
+    if (isLocked) {
+      // Sheets cover the lock screen, so get ours out of the way to unlock.
+      setSharedSheet(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSharedSheet({ budgetId: null, incoming: openedUpdate });
+      onUpdateHandled();
+    }, MODAL_SWAP_MS);
+    return () => clearTimeout(timer);
+    // `onUpdateHandled` is a new function every render and must not restart the timer.
+  }, [openedUpdate, otherSheetOpen, isLocked]);
 
   const visibleBudgets = useMemo(() => {
     if (activeLedgerId === ALL_LEDGER_ID) return budgetProgress;
@@ -610,7 +645,7 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
           style={[styles.budgetAddRow, { marginTop: 10 }]}
         >
           <QrCode size={14} color={colors.rust} />
-          <Text style={styles.budgetAddLabel}>Scan a shared budget</Text>
+          <Text style={styles.budgetAddLabel}>Join a shared budget</Text>
         </Pressable>
       </Section>
 
@@ -741,6 +776,7 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
       <SharedBudgetSheet
         visible={sharedSheet !== null}
         budgetId={sharedSheet?.budgetId ?? null}
+        incoming={sharedSheet?.incoming}
         onClose={() => setSharedSheet(null)}
         onEditBudget={(budget) => {
           setSharedSheet(null);

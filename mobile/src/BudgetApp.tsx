@@ -63,6 +63,7 @@ import { LockScreen } from './components/LockScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { OnboardingProvider } from './context/OnboardingContext';
 import { storage } from './services/storage';
+import { useOpenedUpdate } from './components/sharing/useOpenedUpdate';
 
 function Layout() {
   const { colors, theme } = useTheme();
@@ -105,6 +106,14 @@ function Layout() {
 
   const replayOnboarding = () => setForceOnboarding(true);
   const showingOnboarding = forceOnboarding || onboardedAt === null;
+
+  // An opened update waits for any form in progress to be closed first.
+  const { update, clearUpdate } = useOpenedUpdate();
+  const formOpen = showForm || showCreateMenu || showTransferForm || showQuickActions;
+  const openedUpdate = formOpen ? null : update;
+  useEffect(() => {
+    if (openedUpdate) setView('dashboard');
+  }, [openedUpdate]);
 
   const openTransactionForm = (
     transaction: Transaction | null = null,
@@ -159,6 +168,8 @@ function Layout() {
         <View key={view} style={{ flex: 1 }}>
           {view === 'dashboard' && (
             <DashboardScreen
+              openedUpdate={openedUpdate}
+              onUpdateHandled={clearUpdate}
               onEditTransaction={(transaction) => {
                 if (transaction.transferPairId) {
                   openTransferForm(transaction.transferPairId);

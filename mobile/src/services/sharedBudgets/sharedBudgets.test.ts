@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deflateSync, strToU8 } from 'fflate';
 import type { Budget, SharedBudget, Transaction } from '../../types';
-import { FrameCollector, ShareCodeError, encodeFrames, fromBase64Url, toBase64Url } from './codec';
-import { LIMITS, allowMember, merge, ownEntries, publish, removeMember, shiftMonth } from './model';
+import { FrameCollector, ShareCodeError, decodeFile, encodeFile, encodeFrames, fromBase64Url, toBase64Url } from './codec';
+import { LIMITS, allowMember, hasNews, merge, ownEntries, publish, removeMember, shiftMonth } from './model';
 
 const NOW = new Date(2026, 11, 24, 12);
 const later = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
@@ -187,6 +187,30 @@ test('well-formed codes with hostile content are rejected', () => {
     withEntry({ amount: -10 }), withEntry({ amount: 1e12 }), withEntry({ day: 40 }),
   ];
   for (const item of bad) assert.throws(() => send(item), ShareCodeError);
+});
+
+test('an update file carries the same data, and other files are refused', () => {
+  const shared = big();
+  assert.deepEqual(decodeFile(encodeFile(shared)), send(shared));
+  const file = JSON.parse(encodeFile(shared));
+  const other = [
+    '', 'hello', 'null', '[]', '"x"', '{"schemaVersion":1,"data":{}}',
+    JSON.stringify({ ...file, data: 5 }),
+  ];
+  for (const content of other) assert.throws(() => decodeFile(content), /not a shared budget update/);
+  assert.throws(() => decodeFile(JSON.stringify({ ...file, data: `${file.data}A` })), /damaged/);
+  assert.throws(() => decodeFile(JSON.stringify({ ...file, version: 2 })), /different version/);
+});
+
+test('hasNews agrees with what a merge would change', () => {
+  const a = publish(fresh(), A, source([]), NOW);
+  const b = publish(fresh(send(a)), B, source([tx()]), NOW);
+  assert.equal(hasNews(a, send(b), A.id), true);
+  assert.equal(hasNews(merge(a, send(b), A.id, NOW).shared, send(b), A.id), false);
+  assert.equal(hasNews(b, send(a), B.id), false);
+  const raised = publish(a, A, source([], { ...budget, amount: 650 }), later(5));
+  assert.equal(hasNews(b, send(raised), B.id), true);
+  assert.equal(hasNews(removeMember(merge(a, send(b), A.id, NOW).shared, B.id, NOW), send(b), A.id), false);
 });
 
 test('a decompression bomb is refused quickly', () => {

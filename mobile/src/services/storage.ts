@@ -75,6 +75,9 @@ export interface DataService {
   getShareProfile(): Promise<ShareProfile | null>;
   saveShareProfile(profile: ShareProfile): Promise<void>;
 
+  getLastOpenedUpdate(): Promise<string | null>;
+  setLastOpenedUpdate(url: string): Promise<void>;
+
   getAppLock(): Promise<boolean>;
   setAppLock(enabled: boolean): Promise<void>;
 
@@ -102,6 +105,7 @@ class LocalDataService implements DataService {
   private readonly PAYMENT_EVIDENCE_KEY = 'budget:payment-evidence:v1';
   private readonly SHARED_BUDGETS_KEY = 'budget:shared-budgets:v1';
   private readonly SHARE_PROFILE_KEY = 'budget:share-profile:v1';
+  private readonly LAST_OPENED_UPDATE_KEY = 'budget:last-opened-update:v1';
   private readonly APPLOCK_KEY = 'budget:applock:v1';
   private readonly ONBOARDED_KEY = 'budget:onboarded:v1';
 
@@ -327,6 +331,14 @@ class LocalDataService implements DataService {
 
   async saveShareProfile(profile: ShareProfile): Promise<void> {
     await AsyncStorage.setItem(this.SHARE_PROFILE_KEY, JSON.stringify(profile));
+  }
+
+  async getLastOpenedUpdate(): Promise<string | null> {
+    return AsyncStorage.getItem(this.LAST_OPENED_UPDATE_KEY);
+  }
+
+  async setLastOpenedUpdate(url: string): Promise<void> {
+    await AsyncStorage.setItem(this.LAST_OPENED_UPDATE_KEY, url);
   }
 
   async getAppLock(): Promise<boolean> {

@@ -116,7 +116,7 @@ Last updated: 2026-05-03
 
 ## Shared budgets
 
-- Offline sharing over QR codes; design and sync rules in `SHARED_BUDGETS_PLAN.md`.
+- Sharing over QR codes or an update file sent by WhatsApp etc., no server; design and sync rules in `SHARED_BUDGETS_PLAN.md`.
 - `src/services/sharedBudgets/`: `model.ts` (publish, merge), `codec.ts` (QR format, validation), `ids.ts`. Pure logic is tested with `npm test`.
 - `src/components/forms/SharedBudgetSheet.tsx` runs share, join, sync and member management; `src/components/sharing/` has the code display and scanner.
 - `Budget.amount` on a shared budget is the shared cap in the shared currency, not the reporting currency.

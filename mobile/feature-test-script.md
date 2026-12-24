@@ -20,7 +20,7 @@ This document is the living test script for feature work in the mobile budget ap
 | Bills & subscriptions tracker | In progress | Bills tab, confirmations, skips, local reminders | Wave 2 #3 |
 | Recurring engine controls | In progress | Confirm inbox, skip, postpone, pause/resume, auto-post | Wave 2 #4 |
 | Bill payment evidence | In progress | Receipt photo, pasted alert, reference proof | Bills proof layer |
-| Shared budgets | In progress | Share, join, two-way sync, remove, leave | Offline, needs two phones |
+| Shared budgets | In progress | WhatsApp, QR, two-way sync, remove, leave | No server, needs two phones |
 
 ## Account Transfers
 
@@ -640,7 +640,7 @@ Recurring schedules no longer silently materialize every past-due occurrence. Th
 
 ### What This Feature Does
 
-Two or more people track one monthly budget. Each phone shows a QR code that the others scan. There is no server, so people sync when they are together. Peers' spending counts toward the shared budget only, never toward account balances or reports of your own spending.
+Two or more people track one monthly budget. Each phone shows a QR code that the others scan. There is no server, so people sync by scanning when together, or by sending a file on WhatsApp or another app. Peers' spending counts toward the shared budget only, never toward account balances or reports of your own spending.
 
 Setup: two phones, A and B, on a build that includes the camera module. Try one iPhone and one Android phone.
 
@@ -648,7 +648,7 @@ Setup: two phones, A and B, on a build that includes the camera module. Try one 
 
 1. On A, create a `Food` budget and a few `Food` expenses. Open it and tap `Share this budget`.
 2. Enter a name and tap `Show QR code`.
-3. On B, tap `Scan a shared budget` in the Budgets section and scan A's screen.
+3. On B, tap `Join a shared budget` in the Budgets section, then `Scan a QR code`, and scan A's screen.
 4. Check the preview, enter a name, and tap `Join budget`.
 5. On A, tap `Now scan their code` and scan B's screen.
 
@@ -677,10 +677,21 @@ Expected: B is told they were removed and keeps a personal budget. Rejoining fai
 
 ### Test Case 5: Camera And App Lock
 
-1. With app lock on and the camera never allowed, tap `Scan a shared budget`.
+1. With app lock on and the camera never allowed, tap `Join a shared budget`, then `Scan a QR code`.
 2. Allow the camera. Repeat on a fresh install, but deny it.
 
 Expected: allowing does not lock the app. Denying explains why the camera is needed and offers a way to allow it.
+
+### Test Case 6: WhatsApp
+
+1. On A, open the budget, tap `Share this budget`, then `Send on WhatsApp or another app`, and send the file to B.
+2. On B, tap the file in the chat. Note whether The Budget is offered straight away.
+3. If it is not, save the file, then use `Join a shared budget` > `Choose a file`.
+4. Join, then send B's update back and open it on A.
+5. Repeat step 2 with the app fully closed, with it open in the background, and with app lock on.
+6. On Android, open an update, close the app from recent apps, and open it again.
+
+Expected: both phones show the same total. With app lock on, the update appears after unlocking. In step 6 the old update does not pop up again.
 
 ## Upcoming Feature Test Sections
 

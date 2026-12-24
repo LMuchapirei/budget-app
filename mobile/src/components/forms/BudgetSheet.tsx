@@ -228,7 +228,7 @@ export function BudgetSheet({
                 <Text style={styles.helperCopy}>
                   {capLocked
                     ? 'Only the owner of this shared budget can change the cap.'
-                    : 'Other members get the new cap the next time they scan your code.'}
+                    : 'Other members get the new cap the next time you send an update.'}
                 </Text>
               ) : null}
             </View>

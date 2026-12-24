@@ -186,6 +186,18 @@ export function merge(
   };
 }
 
+/** Whether merging would change anything. */
+export function hasNews(local: SharedBudget, incoming: SharedBudgetCore, selfId?: string): boolean {
+  if (local.ownerId !== selfId && incoming.revision > local.revision) return true;
+  const removed = new Set(local.removedMembers.map((m) => m.id));
+  return incoming.members.some(
+    (m) =>
+      m.id !== selfId &&
+      !removed.has(m.id) &&
+      m.revision > (local.members.find((known) => known.id === m.id)?.revision ?? -1),
+  );
+}
+
 /** Owner only: stop counting and relaying someone. */
 export function removeMember(shared: SharedBudget, memberId: string, now: Date): SharedBudget {
   const member = shared.members.find((m) => m.id === memberId);

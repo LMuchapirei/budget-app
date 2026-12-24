@@ -44,7 +44,7 @@ const SECTIONS: DataSection[] = [
   {
     Icon: QrCode,
     title: 'Shared budgets',
-    body: 'Budgets are shared only when you show a QR code. It holds your chosen name, the budget name and cap, members\' names, and the dates and amounts of matching expenses. Descriptions are included only if you turn them on. Anyone who scans the code keeps a copy on their phone.',
+    body: 'Budgets are shared only when you show a QR code or send an update file. Both hold your chosen name, the budget name and cap, members\' names, and the dates and amounts of matching expenses. Descriptions are included only if you turn them on. Anyone who scans the code or gets the file keeps a copy. Files travel through the app you send them with, such as WhatsApp.',
   },
   {
     Icon: ImageIcon,

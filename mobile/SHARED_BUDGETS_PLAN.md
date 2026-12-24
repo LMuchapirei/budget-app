@@ -1,4 +1,4 @@
-# Shared budgets via QR
+# Shared budgets via QR or message
 
 Status: built on `feat-offline-sync`. Not yet tested on physical phones.
 
@@ -20,6 +20,20 @@ The trade-off is that peers must be together to sync, and nobody sees new
 spending until they next scan. Remote or live sync would need a backend, sign-in
 and new privacy declarations. The sync rules below would still apply, with only
 the transport changing.
+
+## Sending updates by message
+
+The same data can be sent as a small `.json` file through the phone's share sheet,
+so WhatsApp or any other app can carry it and people need not be together. Sync
+rules are unchanged; in a group chat one file updates everyone who opens it.
+
+- The app registers for JSON files, so tapping the file in a chat offers it. Which
+  apps offer this varies, so *Join a shared budget > Choose a file* always works.
+- Files are checked exactly like scanned codes.
+- Privacy difference: the file passes through, and stays in, the messaging app.
+- Code: `files.ts` (send, read, pick) and `useOpenedUpdate.ts` (files opened from
+  other apps). This was added after the QR version, so the trade-off below about
+  being together applies to QR only.
 
 ## User flow
 
@@ -117,9 +131,10 @@ a budget holds at most 12 members.
 | `expo-camera` ~17.0.10 | Scanning |
 | `expo-crypto` ~15.0.9 | Random IDs |
 | `react-native-qrcode-svg` | Drawing codes, uses the installed `react-native-svg` |
+| `expo-document-picker` ~14.0.8 | Choosing an update file |
 | `fflate` | Compression, pure JavaScript |
 
-The two Expo packages are native, so this needs a new store build rather than an
+The Expo packages are native, so this needs a new store build rather than an
 over-the-air update.
 
 ## Build order
@@ -158,5 +173,5 @@ phones remain.
 
 ## Out of scope for v1
 
-Remote sync, the `web/` app, shared goals or accounts, editing another member's
+Automatic sync, the `web/` app, shared goals or accounts, editing another member's
 spending, and opening codes from the phone's own camera app.
