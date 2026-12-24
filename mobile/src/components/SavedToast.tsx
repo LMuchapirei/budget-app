@@ -1,7 +1,7 @@
 import React from 'react';
 import { useBudget } from '../context/BudgetContext';
 import type { Transaction } from '../types';
-import { detailKind } from '../utils/entryDetails';
+import { detailKind, rememberedFields } from '../utils/entryDetails';
 import { Toast } from './Toast';
 
 interface SavedToastProps {
@@ -12,7 +12,7 @@ interface SavedToastProps {
 }
 
 export function SavedToast({ transaction, bottom, onEdit, onDone }: SavedToastProps) {
-  const { formatMoneyForLedger, ledgers, removeTransaction } = useBudget();
+  const { formatMoneyForLedger, ledgers, removeTransaction, transactions } = useBudget();
   const account = ledgers.find((l) => l.id === transaction.ledgerId)?.name;
   return (
     <Toast
@@ -22,7 +22,7 @@ export function SavedToast({ transaction, bottom, onEdit, onDone }: SavedToastPr
       bottom={bottom}
       onDone={onDone}
       actions={[
-        { label: detailKind(transaction) ? 'Add details' : 'Edit', onPress: onEdit },
+        { label: detailKind(transaction) || rememberedFields(transaction, transactions).length > 0 ? 'Add details' : 'Edit', onPress: onEdit },
         {
           label: 'Undo',
           onPress: () => {

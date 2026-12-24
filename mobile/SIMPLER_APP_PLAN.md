@@ -64,8 +64,12 @@ An item is more specific than a category: Utilities > *Electricity*, Health >
 | Medical cover | Provider, member number, who is covered | Member number to hand at the clinic |
 | Fuel | Litres, odometer | Price per litre; distance per litre |
 | School fees | Child, term, receipt number | Total per child |
+| Doctor, clinic, pharmacy | Who it was for, paid by cover, claim number, member number | The full cost and your share |
+| Car costs | Garage, odometer, next service | When the next service is due |
+| Airtime and data | Phone number, bundle | Topping up the same number |
+| Groceries | Shop | Where the money goes |
 | Water, internet, rent | Account or reference number | Copy it when paying next time |
-| Anything | Note, receipt photo | Searchable later |
+| Anything | Note, receipt photo, fields people add themselves | Searchable later |
 
 - Numbers that never change, like a meter number, are typed once.
 - Imported SMS messages could fill in units and tokens. Needs real sample messages.

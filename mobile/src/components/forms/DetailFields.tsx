@@ -1,39 +1,99 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Camera, ImagePlus, X } from 'lucide-react-native';
+import { Camera, ImagePlus, Plus, X } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { createLookStyles } from '../../lookStyles';
 import { persistEvidenceImage } from '../../services/paymentEvidenceFiles';
 import { fonts } from '../../theme';
-import type { DetailField } from '../../utils/entryDetails';
+import { MAX_LABEL, MAX_OWN_FIELDS, isOwnField, ownFieldKey, type DetailField } from '../../utils/entryDetails';
 import { Field } from './AddCategorySheet';
 
 interface DetailFieldsProps {
   fields: DetailField[];
   values: Record<string, string>;
+  /** What was typed last time, shown until something else is. */
+  hints: Record<string, string>;
   onChange: (key: string, value: string) => void;
+  onAdd: (key: string) => void;
+  onRemove: (key: string) => void;
 }
 
-/** The few boxes that suit this kind of entry. All of them can stay empty. */
-export function DetailFields({ fields, values, onChange }: DetailFieldsProps) {
+/** The few boxes that suit this kind of entry, and any the person adds. All can stay empty. */
+export function DetailFields({ fields, values, hints, onChange, onAdd, onRemove }: DetailFieldsProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const [adding, setAdding] = useState(false);
+  const [label, setLabel] = useState('');
+  const newKey = ownFieldKey(label, fields);
+  const add = () => {
+    if (!newKey) return;
+    onAdd(newKey);
+    setLabel('');
+    setAdding(false);
+  };
+
+  const adder = adding ? (
+    <View style={styles.adder}>
+      <TextInput
+        accessibilityLabel="Name of the new field"
+        value={label}
+        onChangeText={setLabel}
+        autoFocus
+        maxLength={MAX_LABEL}
+        placeholder="Name it, e.g. Shop or Colour"
+        placeholderTextColor={colors.stone400}
+        returnKeyType="done"
+        onSubmitEditing={add}
+        style={[styles.input, { flex: 1 }]}
+      />
+      <Pressable
+        accessibilityRole="button"
+        disabled={!newKey}
+        onPress={add}
+        style={[styles.photoButton, !newKey && { opacity: 0.45 }]}
+      >
+        <Text style={styles.photoLabel}>Add</Text>
+      </Pressable>
+    </View>
+  ) : fields.filter((f) => isOwnField(f.key)).length < MAX_OWN_FIELDS ? (
+    <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={styles.addLink}>
+      <Plus size={16} color={colors.rust} />
+      <Text style={styles.photoLabel}>Add a field</Text>
+    </Pressable>
+  ) : null;
+
+  if (fields.length === 0) return adder;
   return (
     <View style={styles.panel}>
       <Text style={styles.heading}>Details, if you have them</Text>
-      {fields.map(({ key, label, numeric }) => (
-        <Field key={key} label={label}>
+      {fields.map(({ key, label: name, numeric }) => (
+        <Field key={key} label={name}>
+          <View style={styles.adder}>
           <TextInput
-            accessibilityLabel={label}
+            accessibilityLabel={name}
             value={values[key] ?? ''}
+            placeholder={hints[key] ? `Last time: ${hints[key]}` : undefined}
+            placeholderTextColor={colors.stone400}
             onChangeText={(text) => onChange(key, text)}
             keyboardType={numeric ? 'decimal-pad' : 'default'}
             autoCorrect={false}
-            style={styles.input}
+            style={[styles.input, { flex: 1 }]}
           />
+          {isOwnField(key) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${name}`}
+              onPress={() => onRemove(key)}
+              hitSlop={12}
+            >
+              <X size={16} color={colors.stone500} />
+            </Pressable>
+          ) : null}
+          </View>
         </Field>
       ))}
+      {adder}
     </View>
   );
 }
@@ -128,6 +188,8 @@ const createStyles = (colors: any) =>
       borderColor: colors.borderSoft,
       backgroundColor: colors.paper,
     },
+    adder: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    addLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44 },
     heading: { fontFamily: fonts.displayMedium, fontSize: 15, color: colors.ink },
     input: {
       fontFamily: fonts.body,

@@ -2,7 +2,16 @@ import type { Transaction } from '../types';
 import { parseISODate } from './recurring';
 import { parseAmount } from './quickItems';
 
-export type DetailKind = 'electricity' | 'medical' | 'fuel' | 'school' | 'account';
+export type DetailKind =
+  | 'electricity'
+  | 'medical'
+  | 'care'
+  | 'fuel'
+  | 'car'
+  | 'school'
+  | 'airtime'
+  | 'groceries'
+  | 'account';
 
 export interface DetailField {
   key: string;
@@ -10,6 +19,8 @@ export interface DetailField {
   numeric?: boolean;
   /** Stays the same from one payment to the next, so it is filled in for you. */
   lasting?: boolean;
+  /** Often the same, so last time's answer is shown as a reminder. */
+  remind?: boolean;
 }
 
 export const DETAIL_FIELDS: Record<DetailKind, DetailField[]> = {
@@ -23,6 +34,22 @@ export const DETAIL_FIELDS: Record<DetailKind, DetailField[]> = {
     { key: 'member', label: 'Member number', lasting: true },
     { key: 'covered', label: 'Who is covered', lasting: true },
   ],
+  care: [
+    { key: 'covered', label: 'Who it was for' },
+    { key: 'coverPaid', label: 'Paid by medical cover', numeric: true },
+    { key: 'claim', label: 'Claim number' },
+    { key: 'member', label: 'Member number', lasting: true },
+  ],
+  car: [
+    { key: 'garage', label: 'Garage', remind: true },
+    { key: 'odometer', label: 'Odometer (km)', numeric: true },
+    { key: 'nextService', label: 'Next service (date or km)' },
+  ],
+  airtime: [
+    { key: 'phone', label: 'Phone number', lasting: true },
+    { key: 'bundle', label: 'Bundle', remind: true },
+  ],
+  groceries: [{ key: 'shop', label: 'Shop', remind: true }],
   fuel: [
     { key: 'litres', label: 'Litres', numeric: true },
     { key: 'odometer', label: 'Odometer (km)', numeric: true },
@@ -46,7 +73,16 @@ export function detailKind(entry: Described): DetailKind | null {
     return 'electricity';
   }
   if (/\b(medical|health|funeral) (cover|aid|insurance)\b/i.test(either)) return 'medical';
+  if (
+    /\b(doctor|dr|gp|clinic|hospital|dentist|optician|physio|pharmacy|chemist|medicine|medication|prescription)\b/i.test(name) ||
+    (entry.category === 'Health' && !/\b(gym|fitness|sport)\b/i.test(name))
+  ) {
+    return 'care';
+  }
   if (/\b(fuel|petrol|diesel)\b/i.test(either)) return 'fuel';
+  if (/\b(car|vehicle) (service|repairs?|parts|maintenance)\b|\b(mechanic|garage|tyres?)\b/i.test(name)) return 'car';
+  if (/\b(airtime|data bundles?|phone credit)\b/i.test(name)) return 'airtime';
+  if (/\b(grocer(y|ies)|supermarket)\b/i.test(name)) return 'groceries';
   if (/\b(school|term|tuition|college|cr[eè]che) ?fees?\b|\btuition\b/i.test(either)) return 'school';
   if (
     entry.category === 'Utilities' ||
@@ -65,10 +101,13 @@ const newestFirst = (a: Transaction, b: Transaction) => b.date.localeCompare(a.d
 export function lastingDetails(entry: Described, history: Transaction[]): Record<string, string> {
   const kind = detailKind(entry);
   if (!kind) return {};
+  // A visit to the doctor uses the member number typed for the medical cover.
+  const kinds: (DetailKind | null)[] = kind === 'care' ? ['care', 'medical'] : [kind];
+  // These belong to one name only: the water account is not the internet one.
+  const oneName = kind === 'account' || kind === 'airtime';
   const alike = history
-    .filter((t) => t.details && detailKind(t) === kind)
-    // A reference belongs to one bill only: the water account is not the internet one.
-    .filter((t) => kind !== 'account' || nameOf(t) === nameOf(entry))
+    .filter((t) => t.details && kinds.includes(detailKind(t)))
+    .filter((t) => !oneName || nameOf(t) === nameOf(entry))
     .sort(newestFirst);
   const ordered = [...alike.filter((t) => nameOf(t) === nameOf(entry)), ...alike];
   const found: Record<string, string> = {};
@@ -79,11 +118,53 @@ export function lastingDetails(entry: Described, history: Transaction[]): Record
   return found;
 }
 
+/** Fields someone made up are stored under their own label. */
+const OWN = 'own:';
+export const MAX_OWN_FIELDS = 8;
+export const MAX_LABEL = 40;
+
+/** The key for a new field, or null when it is blank or already there. */
+export function ownFieldKey(label: string, fields: DetailField[]): string | null {
+  const clean = label.trim().replace(/\s+/g, ' ').slice(0, MAX_LABEL).trim();
+  if (!clean || fields.some((f) => f.label.toLowerCase() === clean.toLowerCase())) return null;
+  return OWN + clean;
+}
+
+const ownFieldsIn = (details: Record<string, string> = {}): DetailField[] =>
+  Object.keys(details)
+    .filter((key) => key.startsWith(OWN))
+    .map((key) => ({ key, label: key.slice(OWN.length), remind: true }));
+
+export const isOwnField = (key: string) => key.startsWith(OWN);
+
+/** Fields added to the last entry of this name that had any, so they are offered again. */
+export function rememberedFields(entry: Described, history: Transaction[]): DetailField[] {
+  const last = history
+    .filter((t) => t.type === entry.type && nameOf(t) === nameOf(entry) && ownFieldsIn(t.details).length > 0)
+    .sort(newestFirst)[0];
+  return ownFieldsIn(last?.details);
+}
+
+/** Last time's answers, for fields that are often but not always the same. */
+export function reminders(entry: Described, history: Transaction[]): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const t of history.filter((x) => x.details && x.type === entry.type && nameOf(x) === nameOf(entry)).sort(newestFirst)) {
+    for (const { key, remind } of fieldsOf(t)) {
+      if (remind && t.details?.[key]) found[key] ??= t.details[key];
+    }
+  }
+  return found;
+}
+
+/** Every field an entry can show: the ones for its kind, then its own. */
+export function fieldsOf(entry: Described & { details?: Record<string, string> }): DetailField[] {
+  const kind = detailKind(entry);
+  return [...(kind ? DETAIL_FIELDS[kind] : []), ...ownFieldsIn(entry.details)];
+}
+
 /** Keeps what belongs to this kind of entry and is not blank. */
 export function cleanDetails(entry: Described, details: Record<string, string>): Record<string, string> | undefined {
-  const kind = detailKind(entry);
-  if (!kind) return undefined;
-  const kept = DETAIL_FIELDS[kind]
+  const kept = fieldsOf({ ...entry, details })
     .map(({ key }) => [key, (details[key] ?? '').trim()] as const)
     .filter(([, value]) => value !== '');
   return kept.length > 0 ? Object.fromEntries(kept) : undefined;
@@ -107,9 +188,8 @@ export function forNextPayment(source: Transaction): Pick<Transaction, 'details'
 
 /** Label and value of each detail an entry has. */
 export function listDetails(entry: Transaction): { key: string; label: string; value: string }[] {
-  const kind = detailKind(entry);
-  if (!kind || !entry.details) return [];
-  return DETAIL_FIELDS[kind]
+  if (!entry.details) return [];
+  return fieldsOf(entry)
     .filter(({ key }) => entry.details?.[key])
     .map(({ key, label }) => ({ key, label, value: entry.details![key] }));
 }
@@ -121,8 +201,15 @@ export function detailFacts(
   formatMoney: (n: number) => string,
 ): string[] {
   const kind = detailKind(entry);
-  if (kind !== 'electricity' && kind !== 'fuel') return [];
   const number = (t: Transaction, key: string) => parseAmount(t.details?.[key] ?? '');
+  if (kind === 'care') {
+    // The entry is what came out of your own pocket.
+    const cover = number(entry, 'coverPaid');
+    if (!cover) return [];
+    const total = entry.amount + cover;
+    return [`${formatMoney(total)} in all. You paid ${Math.round((entry.amount / total) * 100)}%`];
+  }
+  if (kind !== 'electricity' && kind !== 'fuel') return [];
   const meter = entry.details?.meter;
   const before = history
     .filter((t) => t.id !== entry.id && t.date < entry.date && detailKind(t) === kind)

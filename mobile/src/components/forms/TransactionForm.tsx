@@ -23,7 +23,7 @@ import { Field, AddCategorySheet } from './AddCategorySheet';
 import { DatePickerSheet } from './DatePickerSheet';
 import { DetailFields, NoteAndPhoto } from './DetailFields';
 import { deleteEvidenceFile } from '../../services/paymentEvidenceFiles';
-import { DETAIL_FIELDS, cleanDetails, detailKind, lastingDetails } from '../../utils/entryDetails';
+import { cleanDetails, fieldsOf, isOwnField, lastingDetails, rememberedFields, reminders } from '../../utils/entryDetails';
 import type { EntryDraft } from './QuickAddSheet';
 import { parseAmount } from '../../utils/quickItems';
 import { createLookStyles } from '../../lookStyles';
@@ -99,6 +99,7 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
     (transaction?.recurringSchedule?.postMode ?? (transaction?.type === 'income' ? 'auto' : 'confirm')) === 'auto',
   );
   const [details, setDetails] = useState<Record<string, string>>(transaction?.details ?? {});
+  const [removedFields, setRemovedFields] = useState<string[]>([]);
   const [note, setNote] = useState(transaction?.note ?? '');
   const [receiptUri, setReceiptUri] = useState(transaction?.receiptUri);
   // Photos to clear away when the form closes: added here but not saved, or replaced.
@@ -127,12 +128,18 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
   }, [ledgerId, preferredLedgerId]);
 
   const described = { type, description: description.trim() || category, category };
-  const kind = detailKind(described);
+  const others = transactions.filter((t) => t.id !== transaction?.id);
   // Typed values win, even when cleared on purpose.
-  const shownDetails = {
-    ...lastingDetails(described, transactions.filter((t) => t.id !== transaction?.id)),
-    ...details,
-  };
+  const shownDetails: Record<string, string> = { ...lastingDetails(described, others), ...details };
+  // An entry saved without them does not get last time's own fields when it is only being edited.
+  const remembered = transaction ? [] : rememberedFields(described, others);
+  const own = remembered.map((f) => f.key);
+  // Remembered ones keep their place while being filled in.
+  const fields = [
+    ...fieldsOf(described),
+    ...remembered,
+    ...fieldsOf({ ...described, details }).filter((f) => isOwnField(f.key) && !own.includes(f.key)),
+  ].filter((f) => !removedFields.includes(f.key));
 
   const changePhoto = (uri?: string) => {
     if (uri) newPhotos.current.push(uri);
@@ -349,13 +356,21 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
             />
           </Field>
 
-          {kind ? (
-            <DetailFields
-              fields={DETAIL_FIELDS[kind]}
-              values={shownDetails}
-              onChange={(key, value) => setDetails({ ...details, [key]: value })}
-            />
-          ) : null}
+          <DetailFields
+            fields={fields}
+            values={shownDetails}
+            hints={reminders(described, others)}
+            onChange={(key, value) => setDetails({ ...details, [key]: value })}
+            onAdd={(key) => {
+              setRemovedFields(removedFields.filter((k) => k !== key));
+              setDetails({ ...details, [key]: details[key] ?? '' });
+            }}
+            onRemove={(key) => {
+              const { [key]: _gone, ...rest } = details;
+              setDetails(rest);
+              setRemovedFields([...removedFields, key]);
+            }}
+          />
 
           <Field label="Category">
             <View style={styles.chipWrap}>

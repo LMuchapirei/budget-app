@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ownEntries } from '../services/sharedBudgets/model';
 import type { Budget, Transaction } from '../types';
-import { cleanDetails, detailFacts, detailKind, forNextPayment, lastingDetails, listDetails } from './entryDetails';
+import { cleanDetails, detailFacts, detailKind, forNextPayment, lastingDetails, listDetails, ownFieldKey, rememberedFields, reminders } from './entryDetails';
 import { deriveScheduledOccurrences, parseISODate } from './recurring';
 
 let n = 0;
@@ -17,8 +17,40 @@ test('each kind of entry gets the details that suit it', () => {
     kinds([['Electricity', 'Utilities'], ['ZESA', 'Other'], ['Medical cover', 'Health'], ['Fuel', 'Transport'], ['Term fees', 'Other'], ['Tino', 'School Fees'], ['Water bill', 'Utilities'], ['Rent', 'Housing']]),
     ['electricity', 'electricity', 'medical', 'fuel', 'school', 'school', 'account', 'account'],
   );
-  assert.deepEqual(kinds([['Groceries', 'Food'], ['Power bank', 'Shopping'], ['Pharmacy', 'Health'], ['Parents', 'Gifts'], ['Bus fare', 'Transport']]), Array(5).fill(null));
+  assert.deepEqual(kinds([['Lunch', 'Food'], ['Power bank', 'Shopping'], ['Gym', 'Health'], ['Parents', 'Gifts'], ['Bus fare', 'Transport']]), Array(5).fill(null));
   assert.equal(detailKind(tx('Electricity refund', { type: 'income' })), null);
+});
+
+test('medical visits, car costs, airtime and groceries have their own fields', () => {
+  const kind = (d: string, category = 'Other') => detailKind(tx(d, { category }));
+  assert.deepEqual(['Doctor', 'City Clinic', 'Pharmacy', 'Medicine'].map((d) => kind(d)), Array(4).fill('care'));
+  assert.deepEqual([kind('Check-up', 'Health'), kind('Medical aid', 'Health'), kind('Dress', 'Shopping')], ['care', 'medical', null]);
+  assert.deepEqual([kind('Car service'), kind('New tyres'), kind('Airtime and data', 'Utilities'), kind('Weekly groceries', 'Food')], ['car', 'car', 'airtime', 'groceries']);
+  assert.deepEqual([kind('Vehicle licence', 'Transport'), kind('Car park', 'Transport')], ['account', null]);
+});
+
+test('a doctor visit uses the cover member number and shows who paid what', () => {
+  const cover = tx('Medical cover', { category: 'Health', details: { member: 'M-1', provider: 'P', covered: 'All' } });
+  const visit = tx('Doctor', { category: 'Health', amount: 20, details: { coverPaid: '60' } });
+  assert.deepEqual(lastingDetails(visit, [cover]), { member: 'M-1' });
+  assert.deepEqual(detailFacts(visit, [], money), ['$80.00 in all. You paid 25%']);
+  assert.deepEqual(lastingDetails(tx('Airtime for Mum'), [tx('Airtime', { details: { phone: '077' } })]), {});
+});
+
+test('fields people add are kept, offered again and never copied to the next payment', () => {
+  const old = tx('Haircut', { category: 'Other', date: '2026-11-01', details: { 'own:Barber': 'Tino' } });
+  const plain = tx('Haircut', { category: 'Other', date: '2026-12-01' });
+  const next = tx('haircut', { category: 'Other' });
+  assert.deepEqual(rememberedFields(next, [old, plain]).map((f) => f.label), ['Barber']);
+  assert.deepEqual(reminders(next, [old, plain]), { 'own:Barber': 'Tino' });
+  assert.deepEqual(rememberedFields(tx('Lunch'), [old]), []);
+  assert.deepEqual(cleanDetails(next, { 'own:Barber': ' Joe ', 'own:Tip': ' ', token: 'x' }), { 'own:Barber': 'Joe' });
+  assert.deepEqual(listDetails(old).map((d) => [d.label, d.value]), [['Barber', 'Tino']]);
+  assert.equal(forNextPayment(old).details, undefined);
+  const income = tx('Job', { type: 'income', category: 'Freelance', details: { 'own:Client': 'Acme' } });
+  assert.deepEqual(cleanDetails(income, income.details!), { 'own:Client': 'Acme' });
+  assert.equal(ownFieldKey('  Shop   name ', []), 'own:Shop name');
+  assert.deepEqual([ownFieldKey(' ', []), ownFieldKey('SHOP', [{ key: 'shop', label: 'Shop' }])], [null, null]);
 });
 
 test('numbers that do not change are remembered, and one-time ones are not', () => {
