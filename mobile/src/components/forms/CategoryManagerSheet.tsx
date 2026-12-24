@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import { CATEGORIES, colorFor, fonts } from '../../theme';
 import type { CustomCategory, TxType } from '../../types';
 import { AddCategorySheet, getCategoryIcon } from './AddCategorySheet';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 interface CategoryManagerSheetProps {
   visible: boolean;
@@ -38,7 +38,7 @@ export function CategoryManagerSheet({ visible, onClose }: CategoryManagerSheetP
   const builtInsForTab = tab === 'income' ? CATEGORIES.income : CATEGORIES.expense;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.modalBackdrop} onPress={onClose} />
         <View style={styles.sheet}>
@@ -156,7 +156,7 @@ export function CategoryManagerSheet({ visible, onClose }: CategoryManagerSheetP
           />
         ) : null}
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -207,7 +207,7 @@ function CategoryRow({
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

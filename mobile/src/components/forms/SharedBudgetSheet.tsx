@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -30,6 +29,7 @@ import { currencyOptionFromCode, formatCurrencyAmount } from '../../utils/curren
 import { BudgetScanner } from '../sharing/BudgetScanner';
 import { QrFrames } from '../sharing/QrFrames';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 type Step =
   | { name: 'start' }
@@ -606,7 +606,7 @@ export function SharedBudgetSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -633,14 +633,14 @@ export function SharedBudgetSheet({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

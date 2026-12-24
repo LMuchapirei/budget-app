@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeftRight, ChevronDown, Delete, MessageSquareText, Pencil, RotateCcw, X } from 'lucide-react-native';
 import { ALL_LEDGER_ID, useBudget } from '../../context/BudgetContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -19,6 +19,7 @@ import {
 import { cleanDetails, lastingDetails } from '../../utils/entryDetails';
 import { formatISODate } from '../../utils/recurring';
 import { AmountDial } from './AmountDial';
+import { SheetModal } from '../ui/SheetModal';
 
 /** What was typed so far, carried over to the full form. */
 export interface EntryDraft {
@@ -39,9 +40,9 @@ interface QuickAddSheetProps {
 
 export function QuickAddSheet(props: QuickAddSheetProps) {
   return (
-    <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>
+    <SheetModal visible={props.visible} onRequestClose={props.onClose}>
       {props.visible ? <QuickAdd {...props} /> : null}
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -314,7 +315,7 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
 const createStyles = (colors: any) =>
   StyleSheet.create({
     root: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    backdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       maxHeight: '94%',
       flexShrink: 1,

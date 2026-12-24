@@ -15,6 +15,10 @@ Last updated: 2026-05-03
 - Styles shared by both looks use `createLookStyles(colors, {...})`. Write them for classic; `src/lookStyles.ts` adapts them for modern.
 - Where the layout itself differs, check `look` from `useTheme()`. Classic-only screens are in `classic` folders.
 
+## Sheets
+
+- Every bottom sheet opens in `SheetModal` (`src/components/ui/SheetModal.tsx`), not React Native's `Modal`. It draws the shade, so a sheet's own backdrop is only there to be tapped.
+
 ## Current Core Features
 
 - Local-first data storage with AsyncStorage through `src/services/storage.ts`.

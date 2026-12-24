@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { CheckCircle2, Flag, Pencil, Plus, QrCode, Target, X } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { ALL_LEDGER_ID, useBudget } from '../context/BudgetContext';
@@ -34,6 +34,7 @@ import { colorFor, fonts } from '../theme';
 import { dayLabel } from '../utils/leftToSpend';
 import { formatISODate } from '../utils/recurring';
 import { createLookStyles } from '../lookStyles';
+import { SheetModal } from '../components/ui/SheetModal';
 
 // Home shows the few that matter. The rest are one tap away.
 const FEW_ENTRIES = 5;
@@ -598,7 +599,7 @@ function ArchivedLedgersSheet({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.modalBackdrop} onPress={onClose} />
         <View style={styles.sheet}>
@@ -639,7 +640,7 @@ function ArchivedLedgersSheet({
           )}
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -902,7 +903,7 @@ function CompletedGoalsSheet({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.modalBackdrop} onPress={onClose} />
         <View style={styles.sheet}>
@@ -940,7 +941,7 @@ function CompletedGoalsSheet({
           )}
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -1260,7 +1261,7 @@ const createStyles = (colors: any) =>
       paddingHorizontal: 14,
     },
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

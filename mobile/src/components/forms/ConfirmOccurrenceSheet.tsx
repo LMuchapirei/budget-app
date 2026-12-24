@@ -5,7 +5,6 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -29,6 +28,7 @@ import {
   summarizeEvidence,
 } from '../../utils/paymentEvidence';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 interface ConfirmOccurrenceSheetProps {
   visible: boolean;
@@ -227,7 +227,7 @@ export function ConfirmOccurrenceSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={closeWithoutSaving}>
+    <SheetModal visible={visible} onRequestClose={closeWithoutSaving}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -476,14 +476,14 @@ export function ConfirmOccurrenceSheet({
           }
         />
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

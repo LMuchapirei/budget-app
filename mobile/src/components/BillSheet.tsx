@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   CalendarDays,
   CheckCircle2,
@@ -16,6 +16,7 @@ import { fonts } from '../theme';
 import type { ScheduledOccurrence } from '../types';
 import { lastingDetails, listDetails } from '../utils/entryDetails';
 import { formatDisplayDate, getFrequencyLabel, normalizeRecurringSchedule } from '../utils/recurring';
+import { SheetModal } from './ui/SheetModal';
 
 export type BillAction = 'settle' | 'settleWithDetails' | 'postpone' | 'skip' | 'proof' | 'reopen';
 
@@ -32,8 +33,11 @@ export function BillSheet({ occurrence, settled, proofCount, onAction, onClose }
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatMoneyForLedger, transactions } = useBudget();
-  if (!occurrence) return null;
-  const o = occurrence;
+  // The last bill stays while its sheet slides away.
+  const shown = useRef(occurrence);
+  if (occurrence) shown.current = occurrence;
+  if (!shown.current) return null;
+  const o = shown.current;
   const income = o.type === 'income';
   const schedule = normalizeRecurringSchedule(o.source);
   // The account or meter number is what people need while paying.
@@ -64,7 +68,7 @@ export function BillSheet({ occurrence, settled, proofCount, onAction, onClose }
   ];
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={Boolean(occurrence)} onRequestClose={onClose}>
       <View style={styles.root}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
         <View style={styles.sheet}>
@@ -116,14 +120,14 @@ export function BillSheet({ occurrence, settled, proofCount, onAction, onClose }
           </View>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const createStyles = (colors: any) =>
   StyleSheet.create({
     root: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    backdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       padding: 24,
       paddingBottom: 32,

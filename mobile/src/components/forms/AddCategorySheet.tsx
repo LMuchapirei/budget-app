@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -52,6 +51,7 @@ import { useBudget } from '../../context/BudgetContext';
 import type { CustomCategory, TxType } from '../../types';
 import { CATEGORIES, fonts } from '../../theme';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 interface FieldProps {
   label: string;
@@ -268,7 +268,7 @@ export function AddCategorySheet({
   const previewIcon = getCategoryIcon(icon);
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -503,14 +503,14 @@ export function AddCategorySheet({
           )}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

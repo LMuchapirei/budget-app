@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -13,6 +12,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme';
 import { Calendar } from './DateRangeSheet';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 interface DatePickerSheetProps {
   visible: boolean;
@@ -89,7 +89,7 @@ export function DatePickerSheet({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -122,14 +122,14 @@ export function DatePickerSheet({
           ) : null}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    backdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

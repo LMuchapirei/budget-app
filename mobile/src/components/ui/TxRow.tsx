@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Image,
-  Modal,
   PanResponder,
   Pressable,
   ScrollView,
@@ -24,6 +23,7 @@ import {
   parseISODate,
 } from '../../utils/recurring';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from './SheetModal';
 
 interface TxRowProps {
   t: Transaction;
@@ -355,7 +355,7 @@ function TransactionDetailsModal({
     : `${transaction.category} - ${ledgerName} - ${formatShortDate(transaction.date)}`;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.modalBackdrop} onPress={onClose} />
         <View style={styles.sheet}>
@@ -491,7 +491,7 @@ function TransactionDetailsModal({
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -613,7 +613,7 @@ const createStyles = (colors: any) =>
       maxWidth: 116,
     },
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       maxHeight: '86%',
       backgroundColor: colors.cream,

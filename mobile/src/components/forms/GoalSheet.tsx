@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -19,6 +18,7 @@ import type { Goal } from '../../types';
 import { fonts } from '../../theme';
 import { DatePickerSheet } from './DatePickerSheet';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 interface GoalSheetProps {
   visible: boolean;
@@ -227,7 +227,7 @@ export function GoalSheet({ visible, mode, goal, onClose }: GoalSheetProps) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -426,7 +426,7 @@ export function GoalSheet({ visible, mode, goal, onClose }: GoalSheetProps) {
           onClose={() => setShowDeadlinePicker(false)}
         />
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -469,7 +469,7 @@ function ManageRow({
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

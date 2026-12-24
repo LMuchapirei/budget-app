@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
-  Modal,
 } from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -71,6 +70,7 @@ import { OnboardingProvider } from './context/OnboardingContext';
 import { storage } from './services/storage';
 import { useSharedText } from './components/sharing/useSharedText';
 import { useOpenedUpdate } from './components/sharing/useOpenedUpdate';
+import { SheetModal } from './components/ui/SheetModal';
 
 function Layout() {
   const { colors, theme, navStyle, look } = useTheme();
@@ -295,10 +295,8 @@ function Layout() {
         }}
       />
 
-      <Modal
+      <SheetModal
         visible={showForm}
-        transparent
-        animationType="slide"
         onRequestClose={() => {
           setEditingTransaction(null);
           setShowForm(false);
@@ -315,7 +313,7 @@ function Layout() {
             }}
           />
         )}
-      </Modal>
+      </SheetModal>
 
       <QuickActionsSheet
         visible={showQuickActions}

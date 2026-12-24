@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +22,7 @@ import { monthlyTotals } from '../utils/chartData';
 import { formatCompactCurrencyAmount } from '../utils/currency';
 import { formatISODate } from '../utils/recurring';
 import { createLookStyles } from '../lookStyles';
+import { SheetModal } from '../components/ui/SheetModal';
 
 const MS_PER_DAY = 86400000;
 
@@ -349,7 +349,7 @@ function CategoryDrilldownSheet({
   const accent = categoryName ? colorFor(categoryName, customCategories) : colors.rust;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <View style={styles.modalRoot}>
         <Pressable style={styles.modalBackdrop} onPress={onClose} />
         <View style={styles.sheet}>
@@ -398,7 +398,7 @@ function CategoryDrilldownSheet({
           </ScrollView>
         </View>
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -525,7 +525,7 @@ const createStyles = (colors: any) =>
       color: colors.stone500,
     },
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

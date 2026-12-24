@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -26,6 +25,7 @@ import { fonts } from '../../theme';
 import { REPORTING_CURRENCY_OPTIONS } from '../../utils/currency';
 import { Field } from './AddCategorySheet';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 const ACCOUNT_TYPES: { id: LedgerType; label: string }[] = [
   { id: 'cash', label: 'Cash' },
@@ -229,7 +229,7 @@ export function LedgerSheet({ visible, mode, ledger, onClose }: LedgerSheetProps
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -504,7 +504,7 @@ export function LedgerSheet({ visible, mode, ledger, onClose }: LedgerSheetProps
           ) : null}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -558,7 +558,7 @@ function ManageRow({
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    modalBackdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

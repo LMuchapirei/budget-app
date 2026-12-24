@@ -4,7 +4,6 @@ import {
   Text,
   Pressable,
   StyleSheet,
-  Modal,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,6 +14,7 @@ import { DateFilter } from '../../context/BudgetContext';
 import { fonts } from '../../theme';
 import { formatISODate } from '../../utils/recurring';
 import { createLookStyles } from '../../lookStyles';
+import { SheetModal } from '../ui/SheetModal';
 
 const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const MONTHS_LONG = [
@@ -314,7 +314,7 @@ export function DateRangeSheet({ visible, current, onApply, onClose }: DateRange
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <SheetModal visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalRoot}
@@ -395,7 +395,7 @@ export function DateRangeSheet({ visible, current, onApply, onClose }: DateRange
           <Text style={styles.hint}>Showing transactions within the selected range.</Text>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -479,7 +479,7 @@ const calStyles = (colors: any) =>
 const createStyles = (colors: any) =>
   createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
+    backdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: colors.cream,
       borderTopLeftRadius: 28,

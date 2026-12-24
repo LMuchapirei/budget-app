@@ -67,7 +67,7 @@ const WARM_CREAM_LIGHT: ColorPalette = {
   borderSoft: 'rgba(139,90,60,0.15)',
   hairline: 'rgba(44,36,22,0.08)',
   chip: 'rgba(44,36,22,0.06)',
-  overlay: 'rgba(44,36,22,0.5)',
+  overlay: 'rgba(17,14,10,0.6)',
 };
 
 const WARM_CREAM_DARK: ColorPalette = {
@@ -105,7 +105,7 @@ const SLATE_LIGHT: ColorPalette = {
   borderSoft: 'rgba(30,37,48,0.10)',
   hairline: 'rgba(30,37,48,0.06)',
   chip: 'rgba(30,37,48,0.05)',
-  overlay: 'rgba(30,37,48,0.55)',
+  overlay: 'rgba(17,14,10,0.6)',
 };
 
 const SLATE_DARK: ColorPalette = {
@@ -143,7 +143,7 @@ const FOREST_LIGHT: ColorPalette = {
   borderSoft: 'rgba(30,42,32,0.10)',
   hairline: 'rgba(30,42,32,0.06)',
   chip: 'rgba(30,42,32,0.05)',
-  overlay: 'rgba(30,42,32,0.55)',
+  overlay: 'rgba(17,14,10,0.6)',
 };
 
 const FOREST_DARK: ColorPalette = {
@@ -181,7 +181,7 @@ const MARINE_LIGHT: ColorPalette = {
   borderSoft: 'rgba(15,31,38,0.10)',
   hairline: 'rgba(15,31,38,0.06)',
   chip: 'rgba(15,31,38,0.05)',
-  overlay: 'rgba(15,31,38,0.55)',
+  overlay: 'rgba(17,14,10,0.6)',
 };
 
 const MARINE_DARK: ColorPalette = {
@@ -219,7 +219,7 @@ const PLUM_LIGHT: ColorPalette = {
   borderSoft: 'rgba(41,31,42,0.10)',
   hairline: 'rgba(41,31,42,0.06)',
   chip: 'rgba(41,31,42,0.05)',
-  overlay: 'rgba(41,31,42,0.55)',
+  overlay: 'rgba(17,14,10,0.6)',
 };
 
 const PLUM_DARK: ColorPalette = {
@@ -257,7 +257,7 @@ const CARBON_LIGHT: ColorPalette = {
   borderSoft: 'rgba(15,15,16,0.10)',
   hairline: 'rgba(15,15,16,0.06)',
   chip: 'rgba(15,15,16,0.06)',
-  overlay: 'rgba(15,15,16,0.55)',
+  overlay: 'rgba(17,14,10,0.6)',
 };
 
 const CARBON_DARK: ColorPalette = {
