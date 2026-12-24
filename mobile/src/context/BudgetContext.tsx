@@ -48,6 +48,7 @@ import {
 } from '../utils/currency';
 import {
   deriveScheduledOccurrences,
+  isFirstPayment,
   estimateMonthlyImpact,
   formatISODate,
   normalizeRecurringSchedule,
@@ -1593,20 +1594,37 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       const originalDueDate = occurrence?.originalDueDate ?? existing?.originalDueDate ?? parsed.dueDate;
       const nowStamp = Date.now();
       const markedAt = new Date().toISOString();
-      const confirmedTransaction: Transaction = {
+      const paid: Transaction = {
         ...source,
-        id: `${source.id}-${effectiveDueDate}-${nowStamp}`,
         amount: override?.amount ?? source.amount,
         category: override?.category ?? source.category,
         ledgerId: override?.ledgerId ?? source.ledgerId,
         date: effectiveDueDate,
-        recurring: false,
-        recurringSchedule: undefined,
-        generatedFromRecurringId: source.id,
-        generatedOccurrenceDate: effectiveDueDate,
       };
+      const alreadySaved = isFirstPayment(source, originalDueDate);
+      const confirmedTransaction: Transaction = alreadySaved
+        ? {
+            ...paid,
+            // Paying on another day must not move the due dates that follow.
+            recurringSchedule: source.recurringSchedule && {
+              ...source.recurringSchedule,
+              startDate: source.recurringSchedule.startDate || source.date,
+            },
+          }
+        : {
+            ...paid,
+            id: `${source.id}-${effectiveDueDate}-${nowStamp}`,
+            recurring: false,
+            recurringSchedule: undefined,
+            generatedFromRecurringId: source.id,
+            generatedOccurrenceDate: effectiveDueDate,
+          };
 
-      persistTransactions([confirmedTransaction, ...transactions]);
+      persistTransactions(
+        alreadySaved
+          ? transactions.map((t) => (t.id === source.id ? confirmedTransaction : t))
+          : [confirmedTransaction, ...transactions],
+      );
       upsertScheduledRecord({
         ...existing,
         id,

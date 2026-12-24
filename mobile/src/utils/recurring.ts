@@ -143,6 +143,11 @@ export function generateRecurringOccurrences(
   return occurrences;
 }
 
+/** The saved entry is itself the payment for its own date, so nothing else should be posted for it. */
+export function isFirstPayment(source: Transaction, originalDueDate: string) {
+  return originalDueDate === source.date;
+}
+
 export interface DerivedScheduledOccurrences {
   occurrences: ScheduledOccurrence[];
   autoConfirmTransactions: Transaction[];
@@ -265,7 +270,8 @@ export function deriveScheduledOccurrences(
         }
 
         if (!record && schedule.postMode === 'auto' && occurrence.dueDate <= todayIso) {
-          const child: Transaction = {
+          const alreadySaved = isFirstPayment(source, occurrence.dueDate);
+          const child: Transaction = alreadySaved ? source : {
             ...source,
             id: `${source.id}-${occurrence.dueDate}`,
             date: occurrence.dueDate,
@@ -283,7 +289,7 @@ export function deriveScheduledOccurrences(
             confirmedTransactionId: child.id,
             markedAt: new Date().toISOString(),
           };
-          autoConfirmTransactions.push(child);
+          if (!alreadySaved) autoConfirmTransactions.push(child);
           if (!nextRecordIds.has(id)) {
             recordsToPersist.push(generatedRecord);
             nextRecordIds.add(id);

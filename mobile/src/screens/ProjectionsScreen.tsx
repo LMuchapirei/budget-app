@@ -12,6 +12,7 @@ import {
   formatDisplayDate,
   formatISODate,
   getNextOccurrenceDate,
+  isFirstPayment,
   getRecurringDescription,
 } from '../utils/recurring';
 
@@ -67,7 +68,7 @@ export function ProjectionsScreen() {
         balance,
         upcoming
           // The first payment is the saved entry itself, already in the balance.
-          .filter((occurrence) => occurrence.originalDueDate !== occurrence.source.date)
+          .filter((occurrence) => !isFirstPayment(occurrence.source, occurrence.originalDueDate))
           .map((occurrence) => ({
           date: occurrence.dueDate,
           signedAmount: amountInReportingCurrency(
