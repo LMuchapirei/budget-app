@@ -32,7 +32,7 @@ rules are unchanged; in a group chat one file updates everyone who opens it.
 - Files are checked exactly like scanned codes.
 - Privacy difference: the file passes through, and stays in, the messaging app.
 - Code: `files.ts` (send, read, pick) and `useOpenedUpdate.ts` (files opened from
-  other apps). This was added after the QR version, so the trade-off below about
+  other apps). This was added after the QR version, so the trade-off above about
   being together applies to QR only.
 
 ## User flow
