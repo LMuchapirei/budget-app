@@ -30,7 +30,11 @@ export function BottomNav({ view, setView, onAdd }: BottomNavProps) {
         onPress={() => setView(id)}
         style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
       >
-        <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
+        <View
+          // Without a background, phones merge this view into its parent and can lose its corners.
+          collapsable={false}
+          style={[styles.iconWrap, active && styles.iconWrapActive]}
+        >
           <Icon size={20} color={active ? colors.rust : colors.stone500} />
         </View>
         <Text
@@ -89,7 +93,9 @@ const createStyles = (colors: any) =>
     iconWrap: {
       paddingHorizontal: 16,
       paddingVertical: 4,
-      borderRadius: 999,
+      borderRadius: 14,
+      overflow: 'hidden',
+      backgroundColor: 'transparent',
     },
     iconWrapActive: { backgroundColor: colors.chip },
     label: {

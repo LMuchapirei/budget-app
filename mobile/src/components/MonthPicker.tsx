@@ -70,7 +70,7 @@ export function MonthPicker({ compact }: { compact?: boolean }) {
           accessibilityLabel="Previous month"
           onPress={goToPrevMonth}
           hitSlop={compact ? 10 : undefined}
-          style={[styles.dateArrow, compact && styles.compactArrow]}
+          style={compact ? styles.compactArrow : styles.dateArrow}
         >
           <ChevronLeft size={compact ? 14 : 18} color={colors.stone500} />
         </Pressable>
@@ -78,16 +78,16 @@ export function MonthPicker({ compact }: { compact?: boolean }) {
           accessibilityRole="button"
           accessibilityLabel={`Dates: ${dateLabel}. Change`}
           onPress={() => setShowDatePicker(true)}
-          style={[styles.dateLabelWrap, compact && styles.compactLabelWrap]}
+          style={compact ? styles.compactLabelWrap : styles.dateLabelWrap}
         >
-          <Text style={[styles.dateLabel, compact && styles.compactLabel]}>{dateLabel}</Text>
+          <Text numberOfLines={1} style={[styles.dateLabel, compact && styles.compactLabel]}>{dateLabel}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Next month"
           onPress={goToNextMonth}
           hitSlop={compact ? 10 : undefined}
-          style={[styles.dateArrow, compact && styles.compactArrow, isCurrentMonth && { opacity: 0.25 }]}
+          style={[compact ? styles.compactArrow : styles.dateArrow, isCurrentMonth && { opacity: 0.25 }]}
           disabled={isCurrentMonth}
         >
           <ChevronRight size={compact ? 14 : 18} color={colors.stone500} />
@@ -132,8 +132,10 @@ const createStyles = (colors: any) =>
       paddingVertical: 5,
       marginTop: -4,
     },
-    compactArrow: { width: 'auto', height: 'auto', padding: 3 },
-    compactLabelWrap: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 'auto', paddingHorizontal: 6, paddingVertical: 1 },
+    // Used instead of the full-size styles, not on top of them: on a phone, `flex: 1`
+    // cannot be undone by a later style, and the label would shrink to nothing.
+    compactArrow: { padding: 3 },
+    compactLabelWrap: { paddingHorizontal: 6, paddingVertical: 1 },
     compactLabel: {
       fontFamily: fonts.bodyMedium,
       fontSize: 11,
