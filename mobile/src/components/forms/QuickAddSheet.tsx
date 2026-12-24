@@ -133,7 +133,7 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
           </Pressable>
         </View>
 
-        <View style={styles.amountRow}>
+        <View style={[styles.amountRow, needsAmount && { borderBottomColor: colors.clay }]}>
           <Text style={styles.amountSign}>{ledger?.currencySymbol ?? '$'}</Text>
           <TextInput
             ref={inputRef}
@@ -275,17 +275,28 @@ const createStyles = (colors: any) =>
     typeRow: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: 999, padding: 3 },
     typeButton: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
     typeLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.inkSoft },
-    amountRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
-    amountSign: { fontFamily: fonts.displayLight, fontSize: 32, color: colors.stone500 },
+    amountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 16,
+      paddingBottom: 6,
+      borderBottomWidth: 1.5,
+      borderBottomColor: colors.rust,
+    },
+    // Same size as the number, so the two line up on every phone.
+    amountSign: { fontFamily: fonts.displayLight, fontSize: 40, color: colors.stone500 },
     amountInput: {
       flex: 1,
       minWidth: 0,
-      paddingVertical: 4,
+      padding: 0,
+      // The line below marks the field, so browsers need not draw a box around it.
+      ...(Platform.OS === 'web' ? { outlineStyle: 'none' as 'solid' } : null),
       fontFamily: fonts.displayLight,
-      fontSize: 44,
+      fontSize: 40,
       color: colors.ink,
     },
-    hint: { fontFamily: fonts.body, fontSize: 13, color: colors.stone500, marginBottom: 12 },
+    hint: { fontFamily: fonts.body, fontSize: 13, color: colors.stone500, marginTop: 8, marginBottom: 14 },
     scroll: { flexGrow: 0, flexShrink: 1 },
     scrollContent: { gap: 16, paddingBottom: 32 },
     accounts: { gap: 8 },
