@@ -62,10 +62,10 @@ export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
       : `Transfer from ${counterpartLedger?.name ?? 'account'}`
     : t.description;
   const transferMeta = isTransfer
-    ? `${ledger?.name ?? 'Cash Ledger'} ${
+    ? `${ledger?.name ?? 'Cash'} ${
         t.transferDirection === 'out' ? 'to' : 'from'
       } ${counterpartLedger?.name ?? 'another account'} - ${formatShortDate(t.date)}`
-    : `${t.category} - ${ledger?.name ?? 'Cash Ledger'} - ${formatShortDate(t.date)}`;
+    : `${t.category} - ${ledger?.name ?? 'Cash'} - ${formatShortDate(t.date)}`;
   const edits = useMemo(
     () => transactionEditHistory.filter((edit) => edit.transactionId === t.id),
     [transactionEditHistory, t.id],
@@ -231,7 +231,7 @@ export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
         transaction={t}
         edits={edits}
         accent={accent}
-        ledgerName={ledger?.name ?? 'Cash Ledger'}
+        ledgerName={ledger?.name ?? 'Cash'}
         ledgerCurrency={ledger?.currencyCode ?? 'USD'}
         counterpartLedgerName={counterpartLedger?.name}
         maskedAccountNumber={maskedAccountNumber}

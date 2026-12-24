@@ -250,7 +250,7 @@ export function QuickActionsSheet({
                           ) : null}
                         </View>
                         <Text style={styles.resultMeta} numberOfLines={1}>
-                          {isTransfer ? 'Transfer' : t.category} · {ledger?.name ?? 'Cash Ledger'} ·{' '}
+                          {isTransfer ? 'Transfer' : t.category} · {ledger?.name ?? 'Cash'} ·{' '}
                           {formatShortDate(t.date)}
                         </Text>
                       </View>
@@ -309,7 +309,7 @@ export function QuickActionsSheet({
                 </View>
 
                 <Text style={styles.tip}>
-                  Tip: type any text or amount to find it across your ledger.
+                  Tip: type any text or amount to find it in your entries.
                 </Text>
               </>
             )}

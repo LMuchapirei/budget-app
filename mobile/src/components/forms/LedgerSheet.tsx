@@ -316,7 +316,7 @@ export function LedgerSheet({ visible, mode, ledger, onClose }: LedgerSheetProps
                   <TextInput
                     value={name}
                     onChangeText={setName}
-                    placeholder="e.g. FBC Staff Account"
+                    placeholder="e.g. Savings account"
                     placeholderTextColor={colors.stone400}
                     style={styles.input}
                   />

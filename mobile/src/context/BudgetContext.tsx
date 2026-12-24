@@ -217,7 +217,7 @@ export const ALL_LEDGER_ID = 'all-ledgers';
 
 const DEFAULT_LEDGER: LedgerAccount = {
   id: DEFAULT_LEDGER_ID,
-  name: 'Cash Ledger',
+  name: 'Cash',
   description: 'Default account for existing entries',
   color: '#8B5A3C',
   currencyCode: DEFAULT_REPORTING_CURRENCY.code,
@@ -229,6 +229,8 @@ function normalizeLedger(ledger: LedgerAccount): LedgerAccount {
   const currencyCode = normalizeCurrencyCode(ledger.currencyCode);
   return {
     ...ledger,
+    // The starter account used to be called this. Names people chose are left alone.
+    name: ledger.id === DEFAULT_LEDGER_ID && ledger.name === 'Cash Ledger' ? DEFAULT_LEDGER.name : ledger.name,
     currencyCode,
     currencySymbol: ledger.currencySymbol ?? currencyOptionFromCode(currencyCode).symbol,
   };

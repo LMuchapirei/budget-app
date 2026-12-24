@@ -15,7 +15,7 @@ This document is the living test script for feature work in the mobile budget ap
 | --- | --- | --- | --- |
 | Account transfers | In progress | Add menu, transfer form, recent entries, account balances | Wave 1 #2 |
 | Monthly category budgets | In progress | Dashboard, Reports, reporting currency | Wave 2 #1 |
-| Savings goals | In progress | Dashboard, linked ledger balance, goal status | Wave 2 #2 |
+| Savings goals | In progress | Dashboard, linked account balance, goal status | Wave 2 #2 |
 | Date picker UX | In progress | Transaction form, recurring schedules, goal deadlines | Shared calendar picker |
 | Bills & subscriptions tracker | In progress | Bills tab, confirmations, skips, local reminders | Wave 2 #3 |
 | Recurring engine controls | In progress | Confirm inbox, skip, postpone, pause/resume, auto-post | Wave 2 #4 |
@@ -35,7 +35,7 @@ Users can move money between two accounts without treating the movement as incom
 ### Setup
 
 1. Open the app.
-2. Go to `Ledger`.
+2. Go to `Home`.
 3. Create at least two active accounts.
 4. Optional multi-currency setup: make the accounts use different currencies, for example `USD` and `ZAR`.
 
@@ -121,13 +121,13 @@ Carry-over budgets roll unused prior-month budget room into the current month. P
 1. Open the app.
 2. Go to `Settings`.
 3. Set the `Reporting Currency`, for example `USD` or `ZAR`.
-4. Go to `Ledger`.
+4. Go to `Home`.
 5. Make sure at least one account exists.
 6. Optional multi-currency setup: create another account with a different currency.
 
 ### Test Case 1: Create A Basic Budget
 
-1. On `Ledger`, scroll to the `Budgets` section.
+1. On `Home`, scroll to the `Budgets` section.
 2. Tap `Set your first budget` or `Add a budget`.
 3. Pick an expense category, for example `Food`.
 4. Set `Monthly cap` to `100`.
@@ -158,7 +158,7 @@ Expected result:
 - After `105`, the budget shows `Over`.
 - The card shows how much the user is over by.
 
-### Test Case 3: Ledger-Scoped Budget
+### Test Case 3: Account-Scoped Budget
 
 1. Create or edit a budget.
 2. Set the budget scope to a specific account.
@@ -229,18 +229,18 @@ Expected result:
 
 Users can create named savings goals linked to an account. The saved amount is derived from the linked account's running balance: opening balance plus income minus expenses. The Dashboard shows goal progress, deadline pacing, suggested monthly contribution, pause/resume controls, and a manual mark-complete action when the target is reached.
 
-This v1 uses linked-ledger tracking only. Manual contribution entries are deferred.
+This v1 uses linked-account tracking only. Manual contribution entries are deferred.
 
 ### Setup
 
 1. Open the app.
-2. Go to `Ledger`.
+2. Go to `Home`.
 3. Create or choose an active account for savings, ideally account type `Savings` or `Mobile money`.
 4. Add an opening balance if you want to test a goal that already has money saved.
 
 ### Test Case 1: Create A Goal
 
-1. On `Ledger`, scroll to the `Goals` section.
+1. On `Home`, scroll to the `Goals` section.
 2. Tap `Create a savings goal` or `Add a goal`.
 3. Enter a name, for example `Emergency fund`.
 4. Pick a linked account.
@@ -267,7 +267,7 @@ Expected result:
 - Expense decreases the saved amount and progress bar.
 - No separate contribution entry is needed.
 
-### Test Case 3: One Goal Per Ledger
+### Test Case 3: One Goal Per Account
 
 1. Create a goal linked to an account.
 2. Try creating another goal linked to the same account.
@@ -301,7 +301,7 @@ Expected result:
 - After tapping `Mark complete`, the goal moves into the completed goals footer.
 - Tapping the completed footer opens the completed goals list.
 
-### Test Case 6: Ledger Archive Or Delete
+### Test Case 6: Account Archive Or Delete
 
 1. Create a goal linked to an account.
 2. Archive that account.
@@ -338,7 +338,7 @@ Date fields that used to require manual `YYYY-MM-DD` typing now open the shared 
 ### Setup
 
 1. Open the app.
-2. Go to `Ledger`.
+2. Go to `Home`.
 3. Make sure at least one active account exists.
 4. For goal deadline testing, make sure at least one goal-capable account exists.
 
@@ -403,7 +403,7 @@ Recurring income and expense transactions are surfaced as scheduled commitments 
 ### Setup
 
 1. Open the app.
-2. Go to `Ledger`.
+2. Go to `Home`.
 3. Create an expense transaction for a bill, for example `Netflix` or `Rent`.
 4. Turn on `Recurring schedule`.
 5. Pick a first due date, frequency, and reminder days.
@@ -699,7 +699,7 @@ Expected: both phones show the same total. With app lock on, the update appears 
 
 ## Graphs
 
-1. On `Ledger`, compare `Spending pace` with the same days last month. Tap the graph: the text above it changes to that day.
+1. On `Home`, compare `Spending pace` with the same days last month. Tap the graph: the text above it changes to that day.
 2. On `Reports`, tap each month in `Earned and spent`. A month without entries is shown empty, not skipped.
 3. On `Projections`, check that the graph starts at your real total balance.
 4. Check that entries dated the 1st and the last day of a month land in the right month.
@@ -709,7 +709,7 @@ Expected: both phones show the same total. With app lock on, the update appears 
 1. Tap `+`, then `Income or expense`. Type an amount, then a description, switching between the two fields several times.
 2. Repeat for income, and while editing an existing entry.
 
-Expected: the sheet moves up once when the keyboard opens and stays still while typing. `Add to ledger` stays visible above the keyboard. On Android, the back button closes the keyboard.
+Expected: the sheet moves up once when the keyboard opens and stays still while typing. `Save` stays visible above the keyboard. On Android, the back button closes the keyboard.
 
 ## Payment Import
 

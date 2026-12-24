@@ -529,7 +529,7 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
             pressed && { opacity: 0.85 },
           ]}
         >
-          <Text style={styles.submitLabel}>{isEditing ? 'Save changes' : 'Add to ledger'}</Text>
+          <Text style={styles.submitLabel}>{isEditing ? 'Save changes' : 'Save'}</Text>
         </Pressable>
       </View>
 

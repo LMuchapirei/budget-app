@@ -170,7 +170,7 @@ export function BillsScreen() {
   const handleSkip = (occurrence: ScheduledOccurrence) => {
     Alert.alert(
       'Skip this occurrence?',
-      `${occurrence.source.description} will stay out of your ledger for ${formatDisplayDate(occurrence.effectiveDueDate)}.`,
+      `${occurrence.source.description} will not be recorded for ${formatDisplayDate(occurrence.effectiveDueDate)}.`,
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Skip', style: 'destructive', onPress: () => skipOccurrence(occurrence.id) },

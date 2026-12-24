@@ -366,7 +366,7 @@ export function DashboardScreen({
         <View style={styles.ledgerPanelHead}>
           <View style={styles.ledgerTitleGroup}>
             <Text style={styles.ledgerEyebrow}>
-              {activeLedger ? 'Selected ledger' : 'All ledgers'}
+              {activeLedger ? 'Account' : 'Overview'}
             </Text>
             <Text style={styles.ledgerTitle}>
               {activeLedger?.name ?? 'All Accounts'}

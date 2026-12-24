@@ -50,7 +50,7 @@ export async function exportTransactionsCsv(): Promise<ExportResult> {
     'type',
     'amount',
     'currency',
-    'ledger',
+    'account',
     'category',
     'description',
     'recurring',
