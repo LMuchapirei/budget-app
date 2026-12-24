@@ -11,7 +11,7 @@ Everything that must be done — by you or by code — before submitting **The B
 **[done]** Code wiring:
 - `src/services/sentry.ts` — safe init that no-ops without a DSN.
 - `App.tsx` — calls `initSentry()` and exports the app wrapped with Sentry.
-- `app.json` — `@sentry/react-native/expo` plugin registered (uploads source maps automatically on EAS Build).
+- `app.json` — `@sentry/react-native/expo` plugin registered (source-map upload is currently turned off in `eas.json`; see step 4).
 - `package.json` — `@sentry/react-native` added as a dependency.
 
 **[manual]** Steps you still need to do:
@@ -26,10 +26,15 @@ Everything that must be done — by you or by code — before submitting **The B
    eas secret:create --scope project --name EXPO_PUBLIC_SENTRY_DSN --value "https://YOUR_KEY@oXXX.ingest.sentry.io/YYY"
    ```
    Locally, put the same line in a `.env` file (and add `.env` to `.gitignore` if not already).
-4. (Optional but recommended) For source-map uploads on EAS Build, also add a `SENTRY_AUTH_TOKEN` secret:
-   ```sh
-   eas secret:create --scope project --name SENTRY_AUTH_TOKEN --value "<token from sentry.io → Account → Auth Tokens>"
-   ```
+4. (Optional but recommended) Turn on source-map uploads, so production stack traces are readable. Uploads are off by default because a release build fails if Sentry's organization, project or token is missing.
+   - Add all three EAS environment variables (org and project are the slugs from your Sentry URL):
+     ```sh
+     eas env:create --environment production --name SENTRY_ORG --value "<org-slug>" --visibility plaintext
+     eas env:create --environment production --name SENTRY_PROJECT --value "<project-slug>" --visibility plaintext
+     eas env:create --environment production --name SENTRY_AUTH_TOKEN --value "<auth token>" --visibility secret
+     ```
+     Repeat with `--environment preview` if you want uploads from preview builds too.
+   - Then remove `SENTRY_DISABLE_AUTO_UPLOAD` from the matching build profile in `eas.json`.
 5. Verify it works: build a preview, force a crash from a hidden dev menu, confirm the issue lands in Sentry within ~30 seconds.
 
 > Crash reporting is intentionally **disabled in `__DEV__`** (see `sentry.ts`) so local development isn't noisy.
