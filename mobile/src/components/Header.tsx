@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import {
-  Wallet, Bell, TrendingUp, PieChart as PieIcon, Settings,
-  ChevronLeft, ChevronRight, Search, type LucideIcon,
+  ChevronLeft, ChevronRight, Search,
 } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useBudget } from '../context/BudgetContext';
 import { DateRangeSheet } from './forms/DateRangeSheet';
 import { ViewTab } from '../types';
 import { fonts } from '../theme';
+import { NAV_TABS } from './navTabs';
 import { formatISODate } from '../utils/recurring';
 
 interface HeaderProps {
@@ -28,18 +28,10 @@ function isoDate(d: Date) {
 }
 
 export function Header({ view, setView, onOpenSearch }: HeaderProps) {
-  const { colors } = useTheme();
+  const { colors, navStyle } = useTheme();
   const { dateFilter, setDateFilter } = useBudget();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [showDatePicker, setShowDatePicker] = useState(false);
-
-  const tabs: { id: ViewTab; label: string; Icon: LucideIcon }[] = [
-    { id: 'dashboard', label: 'Ledger', Icon: Wallet },
-    { id: 'bills', label: 'Bills', Icon: Bell },
-    { id: 'projections', label: 'Projections', Icon: TrendingUp },
-    { id: 'reports', label: 'Reports', Icon: PieIcon },
-    { id: 'settings', label: 'Settings', Icon: Settings },
-  ];
 
   // Prev month: shift the whole range one month back
   const goToPrevMonth = () => {
@@ -117,31 +109,33 @@ export function Header({ view, setView, onOpenSearch }: HeaderProps) {
           <ChevronRight size={14} color={colors.stone500} />
         </Pressable>
       </View>
-      <Text style={styles.subtitle}>
+      <Text style={[styles.subtitle, navStyle === 'bottom' && { marginBottom: 0 }]}>
         For your finances — a quiet place to keep score.
       </Text>
 
-      <View style={styles.tabsWrapper}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 16 }}>
-          <View style={styles.tabs}>
-            {tabs.map(({ id, label, Icon }) => {
-              const active = view === id;
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => setView(id)}
-                  style={[styles.tab, active && styles.tabActive]}
-                >
-                  <Icon size={14} color={active ? colors.paper : colors.inkSoft} />
-                  <Text style={[styles.tabLabel, active && { color: colors.paper }]}>
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
-      </View>
+      {navStyle === 'top' && (
+        <View style={styles.tabsWrapper}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 16 }}>
+            <View style={styles.tabs}>
+              {NAV_TABS.map(({ id, label, Icon }) => {
+                const active = view === id;
+                return (
+                  <Pressable
+                    key={id}
+                    onPress={() => setView(id)}
+                    style={[styles.tab, active && styles.tabActive]}
+                  >
+                    <Icon size={14} color={active ? colors.paper : colors.inkSoft} />
+                    <Text style={[styles.tabLabel, active && { color: colors.paper }]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      )}
 
       <DateRangeSheet
         visible={showDatePicker}

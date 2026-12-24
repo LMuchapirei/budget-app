@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import {
   View,
   ScrollView,
@@ -51,6 +51,7 @@ import { fonts } from './theme';
 import type { Transaction, ViewTab } from './types';
 
 import { Header } from './components/Header';
+import { BottomNav } from './components/BottomNav';
 import { BillsScreen } from './screens/BillsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ProjectionsScreen } from './screens/ProjectionsScreen';
@@ -70,12 +71,19 @@ import { useSharedText } from './components/sharing/useSharedText';
 import { useOpenedUpdate } from './components/sharing/useOpenedUpdate';
 
 function Layout() {
-  const { colors, theme } = useTheme();
+  const { colors, theme, navStyle } = useTheme();
   const { loading } = useBudget();
   const { isLocked } = useLock();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [view, setView] = useState<ViewTab>('dashboard');
+  const scrollRef = useRef<ScrollView>(null);
+  const bottomNav = navStyle === 'bottom';
+  // The bottom bar can be tapped from far down a page, so start each page at the top.
+  useEffect(() => {
+    if (bottomNav) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [view]);
+
   const [showForm, setShowForm] = useState(false);
   const [showCreateMenu, setShowCreateMenu] = useState(false);
   const [showTransferForm, setShowTransferForm] = useState(false);
@@ -175,9 +183,15 @@ function Layout() {
 
   return (
     <OnboardingProvider replay={replayOnboarding}>
-    <SafeAreaView style={styles.root}>
+    <SafeAreaView
+      style={styles.root}
+      // The bottom bar fills the space behind the system gesture area itself.
+      edges={bottomNav ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}
+    >
       <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
+      <View style={styles.page}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
@@ -215,11 +229,14 @@ function Layout() {
           onPress={() => {
             setShowCreateMenu(true);
           }}
-          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.fab, bottomNav && styles.fabAboveNav, pressed && { opacity: 0.85 }]}
         >
           <Plus size={28} color="#fff" strokeWidth={2} />
         </Pressable>
       )}
+      </View>
+
+      {bottomNav && <BottomNav view={view} setView={setView} />}
 
       <Modal
         visible={showCreateMenu}
@@ -351,6 +368,7 @@ function Layout() {
 const createStyles = (colors: any) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.paper },
+    page: { flex: 1 },
     loaderRoot: {
       flex: 1,
       backgroundColor: colors.paper,
@@ -375,6 +393,7 @@ const createStyles = (colors: any) =>
       shadowOffset: { width: 0, height: 6 },
       elevation: 6,
     },
+    fabAboveNav: { bottom: 20 },
     menuRoot: { flex: 1, justifyContent: 'flex-end' },
     menuBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     menuSheet: {

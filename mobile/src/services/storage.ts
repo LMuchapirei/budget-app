@@ -17,11 +17,14 @@ import type {
 
 import type { BackupData } from './backup/format';
 
+export type NavStyle = 'top' | 'bottom';
+
 export interface ThemePreferencesPayload {
   preset: string;
   mode: 'system' | 'light' | 'dark';
   accent: string | null;
   fontPair?: string;
+  navStyle?: NavStyle;
 }
 
 export interface DataService {

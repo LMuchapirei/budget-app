@@ -26,6 +26,7 @@ import {
   Info,
   Moon,
   Palette,
+  PanelBottom,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -61,6 +62,8 @@ export function SettingsScreen() {
     fontPairId,
     setFontPair,
     fontPairs,
+    navStyle,
+    setNavStyle,
     colors,
   } = useTheme();
   const {
@@ -213,6 +216,22 @@ export function SettingsScreen() {
             })}
           </View>
         </View>
+
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <PanelBottom size={20} color={colors.stone500} />
+            <Text style={styles.rowLabel}>Bottom navigation bar</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Bottom navigation bar"
+            value={navStyle === 'bottom'}
+            onValueChange={(on) => setNavStyle(on ? 'bottom' : 'top')}
+            trackColor={{ true: colors.rust, false: colors.chip }}
+            thumbColor={colors.cream}
+          />
+        </View>
+
+        <View style={styles.divider} />
 
         <View style={styles.row}>
           <View style={styles.rowLeft}>

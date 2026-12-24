@@ -73,3 +73,9 @@ test('drops reminders from the old phone and unsafe photos and shared budgets', 
   assert.deepEqual(Object.keys(photos), ['ok']);
   assert.equal(d.sharedBudgets.length, 0);
 });
+
+test('keeps the chosen navigation style, defaulting to top tabs', () => {
+  const nav = (theme: object) =>
+    parseBackup(file({ themePreferences: { preset: 'warm-cream', mode: 'system', accent: null, ...theme } })).data.themePreferences?.navStyle;
+  assert.deepEqual([nav({ navStyle: 'bottom' }), nav({}), nav({ navStyle: 'sideways' })], ['bottom', 'top', 'top']);
+});

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
-import { storage } from '../services/storage';
+import { storage, type NavStyle } from '../services/storage';
 import {
   DEFAULT_FONT_PAIR,
   FONT_PAIRS,
@@ -347,6 +347,7 @@ interface ThemePreferences {
   mode: ThemeMode;
   accent: string | null;
   fontPair: FontPairId;
+  navStyle: NavStyle;
 }
 
 const DEFAULT_PREFERENCES: ThemePreferences = {
@@ -354,6 +355,7 @@ const DEFAULT_PREFERENCES: ThemePreferences = {
   mode: DEFAULT_MODE,
   accent: null,
   fontPair: DEFAULT_FONT_PAIR,
+  navStyle: 'top',
 };
 
 function resolveFontPairId(value: string | undefined): FontPairId {
@@ -390,6 +392,8 @@ interface ThemeContextValue {
   setPreset: (preset: ThemePresetId) => void;
   setAccent: (accent: string | null) => void;
   setFontPair: (id: FontPairId) => void;
+  navStyle: NavStyle;
+  setNavStyle: (navStyle: NavStyle) => void;
   colors: Colors;
 }
 
@@ -411,6 +415,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           mode: saved.mode ?? DEFAULT_MODE,
           accent: saved.accent ?? null,
           fontPair,
+          navStyle: saved.navStyle === 'bottom' ? 'bottom' : 'top',
         });
         return;
       }
@@ -430,6 +435,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
               mode: migrated.mode,
               accent: migrated.accent,
               fontPair: migrated.fontPair,
+              navStyle: migrated.navStyle,
             })
             .catch(() => undefined);
         }
@@ -448,6 +454,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         mode: next.mode,
         accent: next.accent,
         fontPair: next.fontPair,
+        navStyle: next.navStyle,
       })
       .catch(() => undefined);
   };
@@ -485,6 +492,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setActiveFontPair(id);
     persist({ ...preferences, fontPair: id });
   };
+  const setNavStyle = (navStyle: NavStyle) => persist({ ...preferences, navStyle });
   const toggleTheme = () => {
     const nextMode: ThemeMode = theme === 'light' ? 'dark' : 'light';
     persist({ ...preferences, mode: nextMode });
@@ -505,6 +513,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setPreset,
     setAccent,
     setFontPair,
+    navStyle: preferences.navStyle,
+    setNavStyle,
     colors,
   };
 
