@@ -13,15 +13,11 @@
       "android": {
         "buildType": "apk"
       },
-      "env": {
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
-      }
+       "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }
     },
     "production": {
       "autoIncrement": true,
-      "env": {
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
-      }
+       "env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }
     }
   },
   "submit": {
