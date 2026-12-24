@@ -1,12 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useBudget } from '../context/BudgetContext';
 import { LineChart } from '../charts/LineChart';
-import { Section, Empty } from '../components/ui/Layout';
+import { Section, Empty, Legend } from '../components/ui/Layout';
 import { fonts } from '../theme';
+import type { Transaction } from '../types';
+import { projectBalance, typicalOtherSpending } from '../utils/chartData';
 import {
-  addMonthsClamped,
   deriveScheduledOccurrences,
   formatDisplayDate,
   formatISODate,
@@ -21,6 +22,7 @@ export function ProjectionsScreen() {
     transactionEditHistory,
     scheduledOccurrenceRecords,
     ledgers,
+    ledgerBalance,
     reportingCurrency,
     formatReportingMoney,
     formatCompactMoney,
@@ -37,7 +39,7 @@ export function ProjectionsScreen() {
         scheduledOccurrenceRecords,
         new Date(),
         { pastDays: 0, futureDays: 365 },
-      ).occurrences.filter((occurrence) => occurrence.recordStatus !== 'skipped'),
+      ).occurrences.filter((occurrence) => occurrence.recordStatus !== 'skipped' && occurrence.recordStatus !== 'confirmed'),
     [scheduledOccurrenceRecords, transactions],
   )
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -48,40 +50,48 @@ export function ProjectionsScreen() {
   const amountInReportingCurrency = (amount: number, ledgerId?: string | null) =>
     convertAmountToReporting(amount, ledgerCurrencyCode(ledgerId)).amount;
 
-  const monthlyAverage = upcoming.reduce((sum, occurrence) => {
-    const signedAmount = occurrence.type === 'income' ? occurrence.amount : -occurrence.amount;
-    return sum + amountInReportingCurrency(signedAmount, occurrence.source.ledgerId);
-  }, 0);
-  const normalizedMonthlyAverage = monthlyAverage / 12;
+  const today = formatISODate(new Date());
+  const amountOf = (t: Transaction) => amountInReportingCurrency(t.amount, t.ledgerId);
 
   const projection = useMemo(() => {
-    const months: { label: string; cumulative: number }[] = [];
-    let cumulative = 0;
-    for (let i = 0; i < 12; i++) {
-      const monthStart = addMonthsClamped(new Date(), i);
-      const monthEnd = addMonthsClamped(new Date(), i + 1);
-      const monthStartIso = formatISODate(monthStart);
-      const monthEndIso = formatISODate(monthEnd);
-      const monthNet = upcoming
-        .filter((occurrence) => occurrence.dueDate >= monthStartIso && occurrence.dueDate < monthEndIso)
-        .reduce((sum, occurrence) => {
-          const signedAmount = occurrence.type === 'income' ? occurrence.amount : -occurrence.amount;
-          return (
-            sum +
-            amountInReportingCurrency(signedAmount, occurrence.source.ledgerId)
-          );
-        }, 0);
-      cumulative += monthNet;
-      months.push({
-        label: monthStart.toLocaleDateString('en-US', { month: 'short' }),
-        cumulative,
-      });
-    }
-    return months;
-  }, [convertAmountToReporting, ledgers, reportingCurrency.code, upcoming]);
+    const balance = ledgers
+      .filter((ledger) => !ledger.archived)
+      .reduce(
+        (sum, ledger) => sum + convertAmountToReporting(ledgerBalance(ledger.id), ledger.currencyCode).amount,
+        0,
+      );
+    const other = typicalOtherSpending(transactions, amountOf, today);
+    return {
+      other,
+      ...projectBalance(
+        balance,
+        upcoming
+          // The first payment is the saved entry itself, already in the balance.
+          .filter((occurrence) => occurrence.originalDueDate !== occurrence.source.date)
+          .map((occurrence) => ({
+          date: occurrence.dueDate,
+          signedAmount: amountInReportingCurrency(
+            occurrence.type === 'income' ? occurrence.amount : -occurrence.amount,
+            occurrence.source.ledgerId,
+          ),
+        })),
+        other.monthly,
+        today,
+      ),
+    };
+  }, [convertAmountToReporting, ledgerBalance, ledgers, today, transactions, upcoming]);
+
+  const [picked, setPicked] = useState<number | null>(null);
+  const last = projection.dates.length - 1;
+  const index = picked ?? last;
+  const monthly = (projection.withOtherSpending[last] - projection.withOtherSpending[0]) / last;
+  const runsOut = projection.withOtherSpending.findIndex((value) => value < 0);
+  const monthYear = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const signed = (value: number) => `${value < 0 ? '-' : ''}${formatReportingMoney(Math.abs(value))}`;
 
   const chartW = width - 24 * 2 - 16 * 2;
-  const positive = monthlyAverage >= 0;
+  const positive = monthly >= 0;
 
   const formatReportingDelta = (value: number) => {
     if (value === 0) return formatReportingMoney(0);
@@ -101,35 +111,60 @@ export function ProjectionsScreen() {
       <View style={styles.heroDark}>
         <Text style={styles.heroEyebrow}>Recurring outlook</Text>
         <Text style={styles.heroTitle}>
-          {positive ? "You're tracking " : "You're carrying "}
-          <Text
-            style={[
-              styles.heroEm,
-              { color: positive ? '#9BC4A8' : '#D89992' },
-            ]}
-          >
-            {formatReportingMoney(Math.abs(normalizedMonthlyAverage))}
+          About{' '}
+          <Text style={[styles.heroEm, { color: positive ? '#9BC4A8' : '#D89992' }]}>
+            {formatReportingMoney(Math.abs(monthly))}
           </Text>{' '}
-          monthly average
+          {positive ? 'left over each month' : 'short each month'}
         </Text>
         <Text style={styles.heroBody}>
-          Based on {recurring.length} scheduled {recurring.length === 1 ? 'item' : 'items'} and{' '}
-          {upcoming.length} upcoming due {upcoming.length === 1 ? 'date' : 'dates'} over the next year.
+          {recurring.length} scheduled {recurring.length === 1 ? 'item' : 'items'}
+          {projection.other.months > 0
+            ? `, plus your usual ${formatReportingMoney(projection.other.monthly)} a month of other spending (average of the last ${projection.other.months === 1 ? 'month' : `${projection.other.months} months`}).`
+            : '. Other spending is not counted yet: it needs one finished month of entries.'}
         </Text>
       </View>
 
-      <Section title="12-Month Projection" subtitle={`Scheduled net balance in ${reportingCurrency.code}`}>
+      <Section title="Next 12 months" subtitle="Tap the graph">
         {recurring.length === 0 ? (
           <Empty msg="Create a recurring schedule to see projections here." />
         ) : (
           <View style={styles.card}>
+            <Text style={styles.chartHeadline} accessibilityLiveRegion="polite">
+              {index === 0
+                ? `${signed(projection.withOtherSpending[0])} today`
+                : `About ${signed(projection.withOtherSpending[index])} by ${monthYear(projection.dates[index])}`}
+            </Text>
+            <Text style={styles.chartCopy}>
+              {runsOut > 0
+                ? `At this rate your money runs out around ${monthYear(projection.dates[runsOut])}.`
+                : 'Estimated total balance across your accounts. Only scheduled income is counted.'}
+            </Text>
             <LineChart
               width={chartW}
-              height={240}
-              values={projection.map((p) => p.cumulative)}
-              labels={projection.map((p) => p.label)}
+              height={230}
+              accessibilityLabel="Estimated balance for the next 12 months. Tap to pick a month."
+              labels={projection.dates.map((iso, i) =>
+                i === 0
+                  ? 'Now'
+                  : new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short' }),
+              )}
+              selected={index}
+              onSelect={setPicked}
               formatTick={formatCompactMoney}
+              series={[
+                { values: projection.withOtherSpending, color: colors.rust },
+                ...(projection.other.monthly > 0
+                  ? [{ values: projection.scheduledOnly, color: colors.stone400, muted: true }]
+                  : []),
+              ]}
             />
+            {projection.other.monthly > 0 ? (
+              <View style={styles.legendWrapper}>
+                <Legend color={colors.rust} label="With usual spending" />
+                <Legend color={colors.stone400} label="Scheduled items only" />
+              </View>
+            ) : null}
           </View>
         )}
       </Section>
@@ -320,6 +355,16 @@ const createStyles = (colors: any) =>
       borderColor: colors.borderSoft,
       padding: 16,
     },
+    chartHeadline: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.ink },
+    chartCopy: {
+      fontFamily: fonts.body,
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.stone500,
+      marginTop: 4,
+      marginBottom: 10,
+    },
+    legendWrapper: { flexDirection: 'row', gap: 18, justifyContent: 'center', marginTop: 12 },
     calendarCard: {
       flexDirection: 'row',
       alignItems: 'center',

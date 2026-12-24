@@ -1,16 +1,17 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react-native';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme';
-import { Sparkline } from './Sparkline';
 
 interface MonthlySummaryProps {
   eyebrow: string;
   netLabel: string;
   netValue: string;
   netRaw: number;
-  netDeltaPct?: number | null;
+  /** Money, not a percentage: a percentage makes no sense across zero. */
+  netChange: number | null;
+  comparedWith: string;
   income: number;
   incomeDeltaPct?: number | null;
   expenses: number;
@@ -18,15 +19,13 @@ interface MonthlySummaryProps {
   savingsRatePct?: number | null;
   prevSavingsRatePct?: number | null;
   formatMoney: (n: number) => string;
-  sparklineValues: number[];
-  cardWidth: number;
   onPress?: () => void;
 }
 
-function formatPct(value?: number | null) {
+function formatPct(value: number | null | undefined, unit: string) {
   if (value === undefined || value === null || !Number.isFinite(value)) return null;
-  if (Math.abs(value) < 0.5) return '~0%';
-  return `${value > 0 ? '+' : ''}${Math.round(value)}%`;
+  if (Math.abs(value) < 0.5) return `~0${unit}`;
+  return `${value > 0 ? '+' : ''}${Math.round(value)}${unit}`;
 }
 
 function deltaTone(value: number | null | undefined, kind: 'positive' | 'negative') {
@@ -43,7 +42,8 @@ export function MonthlySummary({
   netLabel,
   netValue,
   netRaw,
-  netDeltaPct,
+  netChange,
+  comparedWith,
   income,
   incomeDeltaPct,
   expenses,
@@ -51,8 +51,6 @@ export function MonthlySummary({
   savingsRatePct,
   prevSavingsRatePct,
   formatMoney,
-  sparklineValues,
-  cardWidth,
   onPress,
 }: MonthlySummaryProps) {
   const { colors } = useTheme();
@@ -60,12 +58,13 @@ export function MonthlySummary({
 
   const netSign = netRaw < 0 ? '-' : '';
   const netColor = netRaw >= 0 ? colors.ink : colors.clay;
-  const sparklineColor = netRaw >= 0 ? colors.moss : colors.clay;
-
-  const innerWidth = cardWidth - 36; // padding 18 each side
 
   const savingsDelta =
-    savingsRatePct != null && prevSavingsRatePct != null
+    // Points only mean something between two months that both saved.
+    savingsRatePct != null &&
+    prevSavingsRatePct != null &&
+    savingsRatePct >= 0 &&
+    prevSavingsRatePct >= 0
       ? savingsRatePct - prevSavingsRatePct
       : null;
 
@@ -80,7 +79,6 @@ export function MonthlySummary({
           <Text style={styles.eyebrow}>{eyebrow}</Text>
           <Text style={styles.netLabel}>{netLabel}</Text>
         </View>
-        <DeltaBadge value={netDeltaPct} kind="positive" />
       </View>
 
       <View style={styles.netRow}>
@@ -88,22 +86,14 @@ export function MonthlySummary({
           {netSign}
           {netValue}
         </Text>
+        <Text style={styles.netLabel}>
+          {netChange === null
+            ? `Nothing recorded for ${comparedWith} to compare with`
+            : Math.abs(netChange) < 0.005
+            ? `Same as ${comparedWith}`
+            : `${formatMoney(Math.abs(netChange))} ${netChange > 0 ? 'better' : 'worse'} than ${comparedWith}`}
+        </Text>
       </View>
-
-      {sparklineValues.length >= 2 ? (
-        <View style={styles.sparkWrap}>
-          <Sparkline
-            width={innerWidth}
-            height={42}
-            values={sparklineValues}
-            color={sparklineColor}
-            fillColor={sparklineColor}
-            zeroLineColor={colors.borderSoft}
-          />
-        </View>
-      ) : (
-        <Text style={styles.sparkHint}>Add transactions to see your trend.</Text>
-      )}
 
       <View style={styles.metricsRow}>
         <Metric
@@ -125,9 +115,10 @@ export function MonthlySummary({
         <Metric
           label="Saved"
           valueText={
-            savingsRatePct != null ? `${Math.round(savingsRatePct)}%` : '—'
+            savingsRatePct == null ? '—' : savingsRatePct < 0 ? 'None' : `${Math.round(savingsRatePct)}%`
           }
           deltaPct={savingsDelta}
+          unit=" pts"
           kind="positive"
           accentColor={colors.rust}
         />
@@ -142,10 +133,12 @@ function Metric({
   deltaPct,
   kind,
   accentColor,
+  unit,
 }: {
   label: string;
   valueText: string;
   deltaPct?: number | null;
+  unit?: string;
   kind: 'positive' | 'negative';
   accentColor: string;
 }) {
@@ -157,7 +150,7 @@ function Metric({
       <Text style={[styles.metricValue, { color: accentColor }]} numberOfLines={1}>
         {valueText}
       </Text>
-      <DeltaBadge value={deltaPct} kind={kind} compact />
+      <DeltaBadge value={deltaPct} kind={kind} unit={unit} compact />
     </View>
   );
 }
@@ -166,7 +159,9 @@ function DeltaBadge({
   value,
   kind,
   compact,
+  unit = '%',
 }: {
+  unit?: string;
   value?: number | null;
   kind: 'positive' | 'negative';
   compact?: boolean;
@@ -174,18 +169,11 @@ function DeltaBadge({
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const tone = deltaTone(value, kind);
-  const formatted = formatPct(value);
+  const formatted = formatPct(value, unit);
   const tint =
     tone === 'good' ? colors.moss : tone === 'bad' ? colors.clay : colors.stone500;
 
-  if (!formatted) {
-    return (
-      <View style={[styles.deltaBadge, compact && styles.deltaBadgeCompact]}>
-        <Minus size={compact ? 9 : 11} color={colors.stone500} />
-        <Text style={[styles.deltaText, { color: colors.stone500 }]}>—</Text>
-      </View>
-    );
-  }
+  if (!formatted) return null;
 
   const Arrow = (value ?? 0) > 0 ? ArrowUpRight : ArrowDownRight;
   return (
@@ -238,16 +226,6 @@ const createStyles = (colors: any) =>
       fontFamily: fonts.displayLight,
       fontSize: 38,
       letterSpacing: -0.5,
-    },
-    sparkWrap: {
-      marginTop: -4,
-      marginBottom: 4,
-    },
-    sparkHint: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.stone500,
-      paddingVertical: 8,
     },
     metricsRow: {
       flexDirection: 'row',

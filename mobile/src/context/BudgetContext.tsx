@@ -332,8 +332,8 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   const currency = reportingCurrency.symbol;
   const today = new Date();
   const [dateFilter, setDateFilter] = useState<DateFilter>({
-    startDate: new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0],
-    endDate: today.toISOString().split('T')[0],
+    startDate: formatISODate(new Date(today.getFullYear(), today.getMonth(), 1)),
+    endDate: formatISODate(today),
   });
 
   useEffect(() => {
@@ -1850,13 +1850,9 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   const syncBillNotifications = syncScheduledNotifications;
 
   const stats = useMemo<Stats>(() => {
-    const start = new Date(dateFilter.startDate);
-    const end = new Date(dateFilter.endDate);
-    end.setHours(23, 59, 59, 999);
-    const filtered = scopedTransactions.filter((t) => {
-      const d = new Date(t.date);
-      return d >= start && d <= end;
-    });
+    const filtered = scopedTransactions.filter(
+      (t) => t.date >= dateFilter.startDate && t.date <= dateFilter.endDate,
+    );
     const missing = new Set<string>();
     const totals = filtered.reduce(
       (next, transaction) => {

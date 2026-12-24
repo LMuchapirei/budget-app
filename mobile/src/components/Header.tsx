@@ -9,6 +9,7 @@ import { useBudget } from '../context/BudgetContext';
 import { DateRangeSheet } from './forms/DateRangeSheet';
 import { ViewTab } from '../types';
 import { fonts } from '../theme';
+import { formatISODate } from '../utils/recurring';
 
 interface HeaderProps {
   view: ViewTab;
@@ -23,7 +24,7 @@ function isoToDate(iso: string) {
   return new Date(y, m - 1, d);
 }
 function isoDate(d: Date) {
-  return d.toISOString().split('T')[0];
+  return formatISODate(d);
 }
 
 export function Header({ view, setView, onOpenSearch }: HeaderProps) {

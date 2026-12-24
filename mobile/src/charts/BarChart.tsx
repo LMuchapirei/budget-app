@@ -1,5 +1,8 @@
-import Svg, { Rect, Line, Text as SvgText, G } from 'react-native-svg';
+import { Pressable } from 'react-native';
+import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
+import { fonts } from '../theme';
+import { niceScale } from '../utils/chartData';
 
 interface BarDatum {
   label: string;
@@ -11,91 +14,122 @@ interface BarChartProps {
   width: number;
   height: number;
   data: BarDatum[];
-  formatTick?: (value: number) => string;
+  selected: number;
+  onSelect: (index: number) => void;
+  formatTick: (value: number) => string;
+  accessibilityLabel: string;
 }
 
-const PADDING = { top: 12, right: 12, bottom: 24, left: 36 };
-const BAR_RADIUS = 4;
+const PADDING = { top: 12, right: 8, bottom: 24, left: 44 };
 
-export function BarChart({ width, height, data, formatTick }: BarChartProps) {
+/**
+ * Income is hollow and spending solid, because the theme's green and red look
+ * alike to people with red-green colour blindness.
+ */
+export function BarChart({
+  width,
+  height,
+  data,
+  selected,
+  onSelect,
+  formatTick,
+  accessibilityLabel,
+}: BarChartProps) {
   const { colors } = useTheme();
   const innerW = width - PADDING.left - PADDING.right;
   const innerH = height - PADDING.top - PADDING.bottom;
-  const max = Math.max(1, ...data.flatMap((d) => [d.income, d.expenses]));
-
-  const groupCount = data.length || 1;
-  const groupWidth = innerW / groupCount;
-  const barWidth = Math.max(4, (groupWidth - 6) / 2);
-
+  const { max, ticks } = niceScale(data.flatMap((d) => [d.income, d.expenses]));
+  const groupW = innerW / Math.max(1, data.length);
+  const barW = Math.min(20, (groupW - 12) / 2);
   const y = (v: number) => PADDING.top + innerH - (v / max) * innerH;
 
-  const gridLines = 4;
-  const tickFormatter =
-    formatTick ?? ((v: number) =>
-      v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${Math.round(v)}`);
-
   return (
-    <Svg width={width} height={height}>
-      {Array.from({ length: gridLines + 1 }).map((_, i) => {
-        const gy = PADDING.top + (innerH * i) / gridLines;
-        const v = max * (1 - i / gridLines);
-        return (
-          <G key={`grid-${i}`}>
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="adjustable"
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={({ nativeEvent }) => {
+        const by = nativeEvent.actionName === 'increment' ? 1 : -1;
+        onSelect(Math.min(data.length - 1, Math.max(0, selected + by)));
+      }}
+      onPress={({ nativeEvent }) => {
+        const index = Math.floor((nativeEvent.locationX - PADDING.left) / groupW);
+        onSelect(Math.min(data.length - 1, Math.max(0, index)));
+      }}
+    >
+      <Svg width={width} height={height} pointerEvents="none">
+        <Rect
+          x={PADDING.left + selected * groupW}
+          y={PADDING.top - 6}
+          width={groupW}
+          height={innerH + 6}
+          rx={8}
+          fill={colors.chip}
+          opacity={0.7}
+        />
+        {ticks.map((tick) => (
+          <G key={tick}>
             <Line
               x1={PADDING.left}
               x2={width - PADDING.right}
-              y1={gy}
-              y2={gy}
-              stroke={colors.hairline}
-              strokeDasharray="2 4"
+              y1={y(tick)}
+              y2={y(tick)}
+              stroke={tick === 0 ? colors.stone400 : colors.hairline}
+              strokeWidth={tick === 0 ? 0.75 : 1}
             />
             <SvgText
-              x={PADDING.left - 4}
-              y={gy + 3}
-              fontSize={9}
-              fill={colors.stone400}
+              x={PADDING.left - 6}
+              y={y(tick) + 3}
+              fontSize={10}
+              fontFamily={fonts.body}
+              fill={colors.stone500}
               textAnchor="end"
             >
-              {tickFormatter(v)}
+              {formatTick(tick)}
             </SvgText>
           </G>
-        );
-      })}
-
-      {data.map((d, i) => {
-        const groupX = PADDING.left + i * groupWidth + 3;
-        const incH = innerH - (y(d.income) - PADDING.top);
-        const expH = innerH - (y(d.expenses) - PADDING.top);
-        return (
-          <G key={`bar-${i}`}>
-            <Rect
-              x={groupX}
-              y={y(d.income)}
-              width={barWidth}
-              height={Math.max(0, incH)}
-              fill={colors.moss}
-              rx={BAR_RADIUS}
-            />
-            <Rect
-              x={groupX + barWidth + 2}
-              y={y(d.expenses)}
-              width={barWidth}
-              height={Math.max(0, expH)}
-              fill={colors.clay}
-              rx={BAR_RADIUS}
-            />
-            <SvgText
-              x={groupX + barWidth + 1}
-              y={height - 6}
-              fontSize={9}
-              fill={colors.stone400}
-              textAnchor="middle"
-            >
-              {d.label}
-            </SvgText>
-          </G>
-        );
-      })}
-    </Svg>
+        ))}
+        {data.map((d, i) => {
+          const middle = PADDING.left + (i + 0.5) * groupW;
+          return (
+            <G key={i}>
+              {d.income > 0 ? (
+                <Rect
+                  x={middle - barW - 1}
+                  y={y(d.income) + 0.75}
+                  width={barW - 1}
+                  height={Math.max(0, PADDING.top + innerH - y(d.income) - 0.75)}
+                  rx={3}
+                  fill={colors.moss}
+                  fillOpacity={0.15}
+                  stroke={colors.moss}
+                  strokeWidth={1.5}
+                />
+              ) : null}
+              {d.expenses > 0 ? (
+                <Rect
+                  x={middle + 2}
+                  y={y(d.expenses)}
+                  width={barW - 1}
+                  height={PADDING.top + innerH - y(d.expenses)}
+                  rx={3}
+                  fill={colors.clay}
+                />
+              ) : null}
+              <SvgText
+                x={middle}
+                y={height - 6}
+                fontSize={10}
+                fontFamily={i === selected ? fonts.bodySemibold : fonts.body}
+                fill={i === selected ? colors.ink : colors.stone500}
+                textAnchor="middle"
+              >
+                {d.label}
+              </SvgText>
+            </G>
+          );
+        })}
+      </Svg>
+    </Pressable>
   );
 }

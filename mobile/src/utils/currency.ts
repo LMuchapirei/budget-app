@@ -53,7 +53,9 @@ export function formatCurrencyAmount(value: number, symbol: string) {
 export function formatCompactCurrencyAmount(value: number, symbol: string) {
   const sign = value < 0 ? '-' : '';
   const abs = Math.abs(value);
-  if (abs >= 1000000) return `${sign}${symbol}${Math.round(abs / 1000000)}m`;
-  if (abs >= 1000) return `${sign}${symbol}${Math.round(abs / 1000)}k`;
-  return `${sign}${symbol}${Math.round(abs)}`;
+  const short = (n: number) => String(Math.round(n * 10) / 10);
+  if (abs >= 999950) return `${sign}${symbol}${short(abs / 1000000)}m`;
+  if (abs >= 1000) return `${sign}${symbol}${short(abs / 1000)}k`;
+  // Whole numbers, except on tiny scales where rounding would repeat labels.
+  return `${sign}${symbol}${abs < 10 ? short(abs) : Math.round(abs)}`;
 }

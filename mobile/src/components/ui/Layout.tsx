@@ -31,13 +31,16 @@ export function Empty({ msg }: { msg: string }) {
   );
 }
 
-export function Legend({ color, label }: { color: string; label: string }) {
+export function Legend({ color, label, hollow }: { color: string; label: string; hollow?: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <View style={[
+          styles.legendDot,
+          hollow ? { borderWidth: 1.5, borderColor: color } : { backgroundColor: color },
+        ]} />
       <Text style={styles.legendText}>{label}</Text>
     </View>
   );

@@ -12,11 +12,13 @@ import { AlertTriangle, ChevronRight, Filter, X } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { ALL_LEDGER_ID, useBudget } from '../context/BudgetContext';
 import { colorFor, fonts } from '../theme';
-import { PieChart } from '../charts/PieChart';
 import { BarChart } from '../charts/BarChart';
 import { Section, Empty, Legend } from '../components/ui/Layout';
 import { TxRow } from '../components/ui/TxRow';
 import type { CustomCategory, Transaction } from '../types';
+import { monthlyTotals } from '../utils/chartData';
+import { formatCompactCurrencyAmount } from '../utils/currency';
+import { formatISODate } from '../utils/recurring';
 
 const MS_PER_DAY = 86400000;
 
@@ -57,7 +59,9 @@ export function ReportsScreen() {
     dateFilter,
     reportingCurrency,
     formatReportingMoney,
-    formatCompactMoney,
+    formatActiveMoney: formatMoney,
+    getTransactionAmountForActiveView,
+    stats,
     convertTransactionAmountToReporting,
   } = useBudget();
   const { width } = useWindowDimensions();
@@ -93,31 +97,17 @@ export function ReportsScreen() {
       .sort((a, b) => b.value - a.value);
   }, [activeLedgerId, convertTransactionAmountToReporting, filteredExpenses]);
 
-  // Monthly comparison stays at 6 months regardless of the active period filter
-  // (otherwise the comparison loses meaning), but still respects the active ledger.
-  const byMonth = useMemo(() => {
-    const map: Record<string, { month: string; income: number; expenses: number }> = {};
-    scopedTransactions.forEach((t) => {
-      if (t.transferPairId) return;
-      const d = new Date(t.date);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      if (!map[key]) map[key] = { month: key, income: 0, expenses: 0 };
-      const amount =
-        activeLedgerId === ALL_LEDGER_ID
-          ? convertTransactionAmountToReporting(t).amount
-          : Number(t.amount);
-      map[key][t.type === 'income' ? 'income' : 'expenses'] += amount;
-    });
-    return Object.values(map)
-      .sort((a, b) => a.month.localeCompare(b.month))
-      .slice(-6)
-      .map((m) => ({
-        ...m,
-        label: new Date(m.month + '-01').toLocaleDateString('en-US', {
-          month: 'short',
-        }),
-      }));
-  }, [activeLedgerId, convertTransactionAmountToReporting, scopedTransactions]);
+  // Always the last six calendar months, whatever period is selected above.
+  const byMonth = useMemo(
+    () =>
+      monthlyTotals(
+        scopedTransactions,
+        getTransactionAmountForActiveView,
+        formatISODate(new Date()),
+      ),
+    [getTransactionAmountForActiveView, scopedTransactions],
+  );
+  const [pickedMonth, setPickedMonth] = useState<number | null>(null);
 
   const drilldownTransactions = useMemo<Transaction[]>(() => {
     if (!drilldown) return [];
@@ -144,6 +134,9 @@ export function ReportsScreen() {
         .sort((a, b) => b.percent - a.percent),
     [budgetProgress],
   );
+  const monthIndex = Math.min(pickedMonth ?? byMonth.length - 1, byMonth.length - 1);
+  const month = byMonth[monthIndex];
+  const formatTick = (n: number) => formatCompactCurrencyAmount(n, stats.currencySymbol ?? '');
   const chartW = width - 24 * 2 - 16 * 2;
 
   if (transactions.length === 0) {
@@ -209,21 +202,12 @@ export function ReportsScreen() {
 
       <Section
         title="Spending by Category"
-        subtitle={`${formatReportingMoney(totalExpenses)} total in ${reportingCurrency.code}`}
+        subtitle={`${formatMoney(totalExpenses)} total`}
       >
         {byCategory.length === 0 ? (
           <Empty msg="No expenses in this period." />
         ) : (
           <View style={styles.card}>
-            <View style={{ alignItems: 'center', marginBottom: 16 }}>
-              <PieChart
-                size={Math.min(chartW, 220)}
-                data={byCategory.map((c) => ({
-                  value: c.value,
-                  color: colorFor(c.name, customCategories),
-                }))}
-              />
-            </View>
             <View style={{ gap: 10 }}>
               {byCategory.map((c) => {
                 const pct = (c.value / totalExpenses) * 100;
@@ -250,7 +234,7 @@ export function ReportsScreen() {
                       </View>
                       <View style={styles.legendValueGroup}>
                         <Text style={styles.legendValue}>
-                          {formatReportingMoney(c.value)}{' '}
+                          {formatMoney(c.value)}{' '}
                           <Text style={styles.legendPct}>· {pct.toFixed(1)}%</Text>
                         </Text>
                         <ChevronRight size={13} color={colors.stone400} />
@@ -275,12 +259,37 @@ export function ReportsScreen() {
         )}
       </Section>
 
-      <Section title="Monthly Comparison" subtitle={`Last 6 months in ${reportingCurrency.code}`}>
+      <Section title="Earned and spent" subtitle="Tap a month">
         <View style={styles.card}>
-          <BarChart width={chartW} height={240} data={byMonth} formatTick={formatCompactMoney} />
+          <Text style={styles.monthHeadline} accessibilityLiveRegion="polite">
+            {parseISO(`${month.month}-01`).toLocaleDateString('en-US', {
+              month: 'long',
+              year: 'numeric',
+            })}
+            {month === byMonth[byMonth.length - 1] ? ' so far' : ''}
+          </Text>
+          <Text style={styles.monthCopy}>
+            {month.income === 0 && month.expenses === 0
+              ? 'Nothing recorded.'
+              : `Earned ${formatMoney(month.income)}, spent ${formatMoney(month.expenses)}. ${
+                  month.income >= month.expenses ? 'Kept' : 'Overspent by'
+                } ${formatMoney(Math.abs(month.income - month.expenses))}.`}
+          </Text>
+          <BarChart
+            width={chartW}
+            height={220}
+            data={byMonth.map((m) => ({
+              ...m,
+              label: parseISO(`${m.month}-01`).toLocaleDateString('en-US', { month: 'short' }),
+            }))}
+            selected={monthIndex}
+            onSelect={setPickedMonth}
+            formatTick={formatTick}
+            accessibilityLabel="Money earned and spent each month. Tap to pick a month."
+          />
           <View style={styles.legendWrapper}>
-            <Legend color={colors.moss} label="Income" />
-            <Legend color={colors.clay} label="Expenses" />
+            <Legend color={colors.moss} label="Earned" hollow />
+            <Legend color={colors.clay} label="Spent" />
           </View>
         </View>
       </Section>
@@ -292,7 +301,7 @@ export function ReportsScreen() {
         total={drilldownTotal}
         periodLabel={periodLabel}
         scopeLabel={scopeLabel}
-        formatMoney={formatReportingMoney}
+        formatMoney={formatMoney}
         customCategories={customCategories}
         onClose={() => setDrilldown(null)}
       />
@@ -405,6 +414,15 @@ const createStyles = (colors: any) =>
       borderWidth: 1,
       borderColor: colors.borderSoft,
       padding: 16,
+    },
+    monthHeadline: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.ink },
+    monthCopy: {
+      fontFamily: fonts.body,
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.stone500,
+      marginTop: 4,
+      marginBottom: 10,
     },
     legendWrapper: {
       flexDirection: 'row',

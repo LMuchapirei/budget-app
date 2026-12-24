@@ -1,87 +1,155 @@
-import Svg, { Path, Circle, Line, Text as SvgText, G } from 'react-native-svg';
+import { Pressable } from 'react-native';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
+import { fonts } from '../theme';
+import { niceScale } from '../utils/chartData';
+
+export interface LineSeries {
+  /** Null leaves a gap, for days that have not happened or do not exist. */
+  values: (number | null)[];
+  color: string;
+  /** Context lines are drawn thinner, behind the main one. */
+  muted?: boolean;
+}
 
 interface LineChartProps {
   width: number;
   height: number;
-  values: number[];
+  series: LineSeries[];
   labels: string[];
-  color?: string;
-  formatTick?: (value: number) => string;
+  selected: number;
+  onSelect: (index: number) => void;
+  formatTick: (value: number) => string;
+  accessibilityLabel: string;
 }
 
-const PADDING = { top: 12, right: 12, bottom: 24, left: 36 };
+const PADDING = { top: 12, right: 14, bottom: 24, left: 44 };
 
-export function LineChart({ width, height, values, labels, color, formatTick }: LineChartProps) {
+/** Tap anywhere to pick the nearest point. The caller shows its values as text. */
+export function LineChart({
+  width,
+  height,
+  series,
+  labels,
+  selected,
+  onSelect,
+  formatTick,
+  accessibilityLabel,
+}: LineChartProps) {
   const { colors } = useTheme();
-  const finalColor = color ?? colors.rust;
   const innerW = width - PADDING.left - PADDING.right;
   const innerH = height - PADDING.top - PADDING.bottom;
-
-  const min = Math.min(0, ...values);
-  const max = Math.max(1, ...values);
-  const range = max - min || 1;
-  const n = values.length;
-
+  const n = labels.length;
+  const { min, max, ticks } = niceScale(
+    series.flatMap((s) => s.values.filter((v): v is number => v !== null)),
+  );
   const x = (i: number) => PADDING.left + (n <= 1 ? innerW / 2 : (i * innerW) / (n - 1));
-  const y = (v: number) => PADDING.top + innerH - ((v - min) / range) * innerH;
+  const y = (v: number) => PADDING.top + innerH - ((v - min) / (max - min)) * innerH;
 
-  const path = values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(v)}`).join(' ');
+  const path = (values: (number | null)[]) => {
+    let drawing = false;
+    return values
+      .map((v, i) => {
+        if (v === null) {
+          drawing = false;
+          return '';
+        }
+        const command = drawing ? 'L' : 'M';
+        drawing = true;
+        return `${command}${x(i)},${y(v)}`;
+      })
+      .join(' ');
+  };
 
-  const gridLines = 4;
-  const tickFormatter =
-    formatTick ?? ((v: number) =>
-      Math.abs(v) >= 1000 ? `$${Math.round(v / 1000)}k` : `$${Math.round(v)}`);
+  const labelStep = Math.max(1, Math.ceil((n - 1) / 4));
+  const ordered = [...series].sort((a, b) => Number(b.muted ?? false) - Number(a.muted ?? false));
 
   return (
-    <Svg width={width} height={height}>
-      {Array.from({ length: gridLines + 1 }).map((_, i) => {
-        const gy = PADDING.top + (innerH * i) / gridLines;
-        const v = max - (range * i) / gridLines;
-        return (
-          <G key={`grid-${i}`}>
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="adjustable"
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={({ nativeEvent }) => {
+        const by = nativeEvent.actionName === 'increment' ? 1 : -1;
+        onSelect(Math.min(n - 1, Math.max(0, selected + by)));
+      }}
+      onPress={({ nativeEvent }) => {
+        const index = Math.round(((nativeEvent.locationX - PADDING.left) / innerW) * (n - 1));
+        onSelect(Math.min(n - 1, Math.max(0, index)));
+      }}
+    >
+      <Svg width={width} height={height} pointerEvents="none">
+        {ticks.map((tick) => (
+          <G key={tick}>
             <Line
               x1={PADDING.left}
               x2={width - PADDING.right}
-              y1={gy}
-              y2={gy}
-              stroke={colors.hairline}
-              strokeDasharray="2 4"
+              y1={y(tick)}
+              y2={y(tick)}
+              stroke={tick === 0 ? colors.stone400 : colors.hairline}
+              strokeWidth={tick === 0 ? 0.75 : 1}
             />
             <SvgText
-              x={PADDING.left - 4}
-              y={gy + 3}
-              fontSize={9}
-              fill={colors.stone400}
+              x={PADDING.left - 6}
+              y={y(tick) + 3}
+              fontSize={10}
+              fontFamily={fonts.body}
+              fill={colors.stone500}
               textAnchor="end"
             >
-              {tickFormatter(v)}
+              {formatTick(tick)}
             </SvgText>
           </G>
-        );
-      })}
-
-      <Path d={path} stroke={finalColor} strokeWidth={2.5} fill="none" />
-
-      {values.map((v, i) => (
-        <Circle key={i} cx={x(i)} cy={y(v)} r={3.5} fill={finalColor} />
-      ))}
-
-      {labels.map((label, i) => {
-        if (i % Math.ceil(n / 6) !== 0 && i !== n - 1) return null;
-        return (
-          <SvgText
-            key={`l-${i}`}
-            x={x(i)}
-            y={height - 6}
-            fontSize={9}
-            fill={colors.stone400}
-            textAnchor="middle"
-          >
-            {label}
-          </SvgText>
-        );
-      })}
-    </Svg>
+        ))}
+        <Line
+          x1={x(selected)}
+          x2={x(selected)}
+          y1={PADDING.top}
+          y2={PADDING.top + innerH}
+          stroke={colors.stone400}
+          strokeWidth={1}
+        />
+        {ordered.map((s, i) => (
+          <Path
+            key={i}
+            d={path(s.values)}
+            stroke={s.color}
+            strokeWidth={s.muted ? 1.5 : 2.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            fill="none"
+          />
+        ))}
+        {ordered.map((s, i) => {
+          const value = s.values[selected];
+          return value === null || value === undefined ? null : (
+            <Circle
+              key={i}
+              cx={x(selected)}
+              cy={y(value)}
+              r={4.5}
+              fill={s.color}
+              stroke={colors.cream}
+              strokeWidth={2}
+            />
+          );
+        })}
+        {labels.map((label, i) =>
+          i % labelStep === 0 ? (
+            <SvgText
+              key={i}
+              x={x(i)}
+              y={height - 6}
+              fontSize={10}
+              fontFamily={fonts.body}
+              fill={colors.stone500}
+              textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
+            >
+              {label}
+            </SvgText>
+          ) : null,
+        )}
+      </Svg>
+    </Pressable>
   );
 }

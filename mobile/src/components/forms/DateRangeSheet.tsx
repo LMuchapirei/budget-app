@@ -13,6 +13,7 @@ import { X, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { DateFilter } from '../../context/BudgetContext';
 import { fonts } from '../../theme';
+import { formatISODate } from '../../utils/recurring';
 
 const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const MONTHS_LONG = [
@@ -22,7 +23,7 @@ const MONTHS_LONG = [
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function isoDate(d: Date) {
-  return d.toISOString().split('T')[0];
+  return formatISODate(d);
 }
 
 function parseIso(s: string) {

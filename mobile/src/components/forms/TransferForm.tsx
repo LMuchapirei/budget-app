@@ -17,6 +17,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useBudget } from '../../context/BudgetContext';
 import type { LedgerAccount } from '../../types';
 import { fonts } from '../../theme';
+import { formatISODate } from '../../utils/recurring';
 import { convertExchangeAmount } from '../../services/exchangeRates';
 import { formatCurrencyAmount } from '../../utils/currency';
 import { Field } from './AddCategorySheet';
@@ -76,7 +77,7 @@ export function TransferForm({ visible, mode, pairId, onClose }: TransferFormPro
   const [amount, setAmount] = useState<string>('');
   const [amountInOverride, setAmountInOverride] = useState<string>('');
   const [overrideEnabled, setOverrideEnabled] = useState(false);
-  const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState<string>(formatISODate(new Date()));
   const [description, setDescription] = useState<string>('');
   const [showDatePicker, setShowDatePicker] = useState(false);
 
@@ -100,7 +101,7 @@ export function TransferForm({ visible, mode, pairId, onClose }: TransferFormPro
       setAmount('');
       setAmountInOverride('');
       setOverrideEnabled(false);
-      setDate(new Date().toISOString().split('T')[0]);
+      setDate(formatISODate(new Date()));
       setDescription('');
     }
     setShowDatePicker(false);

@@ -18,6 +18,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { ALL_LEDGER_ID, useBudget } from '../../context/BudgetContext';
 import type { TxType, Category, Transaction, RecurringFrequency, RecurringSchedule } from '../../types';
 import { fonts, CATEGORIES, colorFor } from '../../theme';
+import { formatISODate } from '../../utils/recurring';
 import { Field, AddCategorySheet } from './AddCategorySheet';
 import { DatePickerSheet } from './DatePickerSheet';
 
@@ -71,7 +72,7 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [category, setCategory] = useState<Category>(transaction?.category ?? 'Food');
   const [ledgerId, setLedgerId] = useState(preferredLedgerId);
-  const [date, setDate] = useState(transaction?.date ?? new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(transaction?.date ?? formatISODate(new Date()));
   const [recurring, setRecurring] = useState(transaction?.recurring ?? false);
   const [recurringFrequency, setRecurringFrequency] = useState<RecurringFrequency>(
     transaction?.recurringSchedule?.frequency ?? 'monthly',
@@ -80,7 +81,7 @@ export function TransactionForm({ onClose, transaction, initialType }: Transacti
     String(transaction?.recurringSchedule?.interval ?? 1),
   );
   const [recurringStartDate, setRecurringStartDate] = useState(
-    transaction?.recurringSchedule?.startDate ?? transaction?.date ?? new Date().toISOString().split('T')[0],
+    transaction?.recurringSchedule?.startDate ?? transaction?.date ?? formatISODate(new Date()),
   );
   const [recurringEndDate, setRecurringEndDate] = useState(transaction?.recurringSchedule?.endDate ?? '');
   const [reminderDaysBefore, setReminderDaysBefore] = useState(
