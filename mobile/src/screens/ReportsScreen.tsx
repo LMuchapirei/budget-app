@@ -166,7 +166,8 @@ export function ReportsScreen() {
 
       {overBudget.length > 0 ? (
         <Section
-          title={look === 'modern' ? 'Over budget' : 'Over Budget'}
+          // Budgets are always for the current month, whatever period is chosen above.
+          title={look === 'modern' ? 'Over budget this month' : 'Over Budget This Month'}
           subtitle={`${overBudget.length} ${overBudget.length === 1 ? 'category' : 'categories'} in ${reportingCurrency.code}`}
         >
           <View style={{ gap: 10 }}>
