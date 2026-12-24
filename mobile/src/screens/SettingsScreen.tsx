@@ -5,7 +5,6 @@ import {
   Text,
   Switch,
   Pressable,
-  StyleSheet,
   ActivityIndicator,
   Linking,
 } from 'react-native';
@@ -17,7 +16,9 @@ import {
   Bell,
   Check,
   ArchiveRestore,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Undo2,
   Database,
   Download,
@@ -51,6 +52,7 @@ import { LookPicker } from '../components/LookPicker';
 import { RestoreSheet } from '../components/forms/RestoreSheet';
 import { DataHandlingSheet } from '../components/forms/DataHandlingSheet';
 import { CategoryManagerSheet } from '../components/forms/CategoryManagerSheet';
+import { createLookStyles } from '../lookStyles';
 
 export function SettingsScreen() {
   const {
@@ -84,6 +86,8 @@ export function SettingsScreen() {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [reminderBusy, setReminderBusy] = useState(false);
   const [reminderNote, setReminderNote] = useState('');
+  const modern = look === 'modern';
+  const [showTheme, setShowTheme] = useState(false);
   const [showDataHandling, setShowDataHandling] = useState(false);
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [exportBusy, setExportBusy] = useState<null | 'json' | 'csv'>(null);
@@ -179,166 +183,8 @@ export function SettingsScreen() {
     }
   };
 
-  return (
-    <View style={styles.container}>
-      {look === 'classic' ? <Text style={styles.headerTitle}>Settings</Text> : null}
-
-      <View style={styles.card}>
-        <View style={{ gap: 14, padding: 16, paddingBottom: 6 }}>
-          <View style={styles.rowLeft}>
-            <LayoutTemplate size={20} color={colors.stone500} />
-            <Text style={styles.rowLabel}>Look</Text>
-          </View>
-          <LookPicker />
-        </View>
-
-        <View style={styles.appearanceRow}>
-          <View style={styles.rowLeft}>
-            <SunMoon size={20} color={colors.stone500} />
-            <Text style={styles.rowLabel}>Appearance</Text>
-          </View>
-          <View style={styles.modeToggle}>
-            {([
-              { id: 'light', label: 'Light', Icon: Sun },
-              { id: 'dark', label: 'Dark', Icon: Moon },
-              { id: 'system', label: 'Auto', Icon: SunMoon },
-            ] as { id: ThemeMode; label: string; Icon: typeof Sun }[]).map(({ id, label, Icon }) => {
-              const active = mode === id;
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => setMode(id)}
-                  style={[
-                    styles.modeBtn,
-                    active && { backgroundColor: colors.rust },
-                  ]}
-                >
-                  <Icon size={14} color={active ? colors.paper : colors.stone500} />
-                  <Text
-                    style={[
-                      styles.modeBtnLabel,
-                      { color: active ? colors.paper : colors.inkSoft },
-                    ]}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={styles.row}>
-          <View style={styles.rowLeft}>
-            <PanelBottom size={20} color={colors.stone500} />
-            <Text style={styles.rowLabel}>Bottom navigation bar</Text>
-          </View>
-          <Switch
-            accessibilityLabel="Bottom navigation bar"
-            value={navStyle === 'bottom'}
-            onValueChange={(on) => setNavStyle(on ? 'bottom' : 'top')}
-            trackColor={{ true: colors.rust, false: colors.chip }}
-            thumbColor={colors.cream}
-          />
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.row}>
-          <View style={styles.rowLeft}>
-            <Lock size={20} color={colors.stone500} />
-            <Text style={styles.rowLabel}>App lock</Text>
-          </View>
-          <Switch
-            value={isAppLockEnabled}
-            onValueChange={async (val) => { await setAppLockEnabled(val); }}
-            trackColor={{ true: colors.rust, false: colors.chip }}
-            thumbColor={colors.cream}
-          />
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.reminderBlock}>
-          <View style={styles.row}>
-            <View style={styles.rowLeft}>
-              <Bell size={20} color={colors.stone500} />
-              <View>
-                <Text style={styles.rowLabel}>Schedule reminders</Text>
-                <Text style={styles.reminderMeta}>
-                  {reminderEnabled
-                    ? `${scheduledOccurrences.length} occurrence${scheduledOccurrences.length === 1 ? '' : 's'} watched`
-                    : reminderDenied
-                    ? 'Blocked in device settings'
-                    : 'Local reminders for recurring income and expenses'}
-                </Text>
-              </View>
-            </View>
-            {reminderBusy ? (
-              <ActivityIndicator color={colors.rust} />
-            ) : (
-              <Switch
-                value={reminderEnabled}
-                onValueChange={handleReminderToggle}
-                trackColor={{ true: colors.rust, false: colors.chip }}
-                thumbColor={colors.cream}
-              />
-            )}
-          </View>
-          {reminderEnabled ? (
-            <Pressable
-              onPress={handleReminderSync}
-              disabled={reminderBusy || !hasOccurrences}
-              style={[
-                styles.reminderSyncBtn,
-                (reminderBusy || !hasOccurrences) && { opacity: 0.4 },
-              ]}
-            >
-              <Text style={styles.reminderSyncLabel}>Sync now</Text>
-            </Pressable>
-          ) : reminderDenied ? (
-            <Pressable
-              onPress={() => Linking.openSettings().catch(() => undefined)}
-              style={styles.reminderSyncBtn}
-            >
-              <Text style={styles.reminderSyncLabel}>Open device settings</Text>
-            </Pressable>
-          ) : null}
-          {reminderNote ? <Text style={styles.reminderNote}>{reminderNote}</Text> : null}
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.currencyRow}>
-          <View style={styles.rowLeft}>
-            <DollarSign size={20} color={colors.stone500} />
-            <Text style={styles.rowLabel}>Reporting Currency</Text>
-          </View>
-          <View style={styles.currencyToggle}>
-            {REPORTING_CURRENCY_OPTIONS.map((option) => (
-              <Pressable
-                key={option.code}
-                onPress={() => setReportingCurrency(option)}
-                style={[
-                  styles.currencyBtn,
-                  reportingCurrency.code === option.code && { backgroundColor: colors.rust },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.currencyBtnText,
-                    reportingCurrency.code === option.code && { color: colors.paper },
-                  ]}
-                >
-                  {option.code}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      </View>
-
-      <Text style={styles.sectionHeader}>Theme</Text>
+  const themeCard = (
+    <>
       <View style={styles.card}>
         <View style={styles.themeBlock}>
           <View style={styles.rowLeft}>
@@ -458,8 +304,12 @@ export function SettingsScreen() {
           </Text>
         </View>
       </View>
+    </>
+  );
 
-      <Text style={styles.sectionHeader}>Customization</Text>
+  const categoriesSection = (
+    <>
+      <Text style={styles.sectionHeader}>{modern ? 'Categories' : 'Customization'}</Text>
       <View style={styles.card}>
         <Pressable
           onPress={() => setShowCategoryManager(true)}
@@ -468,7 +318,7 @@ export function SettingsScreen() {
         >
           <View style={styles.rowLeft}>
             <Tag size={20} color={colors.stone500} />
-            <View>
+            <View style={styles.rowCopy}>
               <Text style={styles.rowLabel}>Manage categories</Text>
               <Text style={styles.aboutMeta}>
                 Add, rename, recolor, change icons, or delete custom categories
@@ -478,8 +328,12 @@ export function SettingsScreen() {
           <ChevronRight size={16} color={colors.stone500} />
         </Pressable>
       </View>
+    </>
+  );
 
-      <Text style={styles.sectionHeader}>Data</Text>
+  const dataSection = (
+    <>
+      <Text style={styles.sectionHeader}>{modern ? 'Backup and export' : 'Data'}</Text>
       <View style={styles.card}>
         <Pressable
           onPress={() => handleExport('json')}
@@ -490,7 +344,7 @@ export function SettingsScreen() {
         >
           <View style={styles.rowLeft}>
             <Database size={20} color={colors.stone500} />
-            <View>
+            <View style={styles.rowCopy}>
               <Text style={styles.rowLabel}>Export full backup (JSON)</Text>
               <Text style={styles.aboutMeta}>
                 Includes receipt photos. Not encrypted.
@@ -515,7 +369,7 @@ export function SettingsScreen() {
         >
           <View style={styles.rowLeft}>
             <Download size={20} color={colors.stone500} />
-            <View>
+            <View style={styles.rowCopy}>
               <Text style={styles.rowLabel}>Export transactions (CSV)</Text>
               <Text style={styles.aboutMeta}>
                 Open in Excel, Numbers, or Google Sheets
@@ -539,7 +393,7 @@ export function SettingsScreen() {
         >
           <View style={styles.rowLeft}>
             <ArchiveRestore size={20} color={colors.stone500} />
-            <View>
+            <View style={styles.rowCopy}>
               <Text style={styles.rowLabel}>Restore a backup</Text>
               <Text style={styles.aboutMeta}>Bring your data back, or move to a new phone</Text>
             </View>
@@ -557,7 +411,7 @@ export function SettingsScreen() {
             >
               <View style={styles.rowLeft}>
                 <Undo2 size={20} color={colors.stone500} />
-                <View>
+                <View style={styles.rowCopy}>
                   <Text style={styles.rowLabel}>Undo last restore</Text>
                   <Text style={styles.aboutMeta}>Go back to what you had before</Text>
                 </View>
@@ -567,6 +421,195 @@ export function SettingsScreen() {
           </>
         ) : null}
       </View>
+    </>
+  );
+
+  return (
+    <View style={styles.container}>
+      {look === 'classic' ? <Text style={styles.headerTitle}>Settings</Text> : null}
+
+      <View style={styles.card}>
+        <View style={{ gap: 14, padding: 16, paddingBottom: 6 }}>
+          <View style={styles.rowLeft}>
+            <LayoutTemplate size={20} color={colors.stone500} />
+            <Text style={styles.rowLabel}>Look</Text>
+          </View>
+          <LookPicker />
+        </View>
+
+        <View style={styles.appearanceRow}>
+          <View style={styles.rowLeft}>
+            <SunMoon size={20} color={colors.stone500} />
+            <Text style={styles.rowLabel}>Appearance</Text>
+          </View>
+          <View style={styles.modeToggle}>
+            {([
+              { id: 'light', label: 'Light', Icon: Sun },
+              { id: 'dark', label: 'Dark', Icon: Moon },
+              { id: 'system', label: 'Auto', Icon: SunMoon },
+            ] as { id: ThemeMode; label: string; Icon: typeof Sun }[]).map(({ id, label, Icon }) => {
+              const active = mode === id;
+              return (
+                <Pressable
+                  key={id}
+                  onPress={() => setMode(id)}
+                  style={[
+                    styles.modeBtn,
+                    active && { backgroundColor: colors.rust },
+                  ]}
+                >
+                  <Icon size={14} color={active ? colors.paper : colors.stone500} />
+                  <Text
+                    style={[
+                      styles.modeBtnLabel,
+                      { color: active ? colors.paper : colors.inkSoft },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <PanelBottom size={20} color={colors.stone500} />
+            <Text style={styles.rowLabel}>Bottom navigation bar</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Bottom navigation bar"
+            value={navStyle === 'bottom'}
+            onValueChange={(on) => setNavStyle(on ? 'bottom' : 'top')}
+            trackColor={{ true: colors.rust, false: colors.chip }}
+            thumbColor={colors.cream}
+          />
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.row}>
+          <View style={styles.rowLeft}>
+            <Lock size={20} color={colors.stone500} />
+            <Text style={styles.rowLabel}>App lock</Text>
+          </View>
+          <Switch
+            value={isAppLockEnabled}
+            onValueChange={async (val) => { await setAppLockEnabled(val); }}
+            trackColor={{ true: colors.rust, false: colors.chip }}
+            thumbColor={colors.cream}
+          />
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.reminderBlock}>
+          <View style={styles.row}>
+            <View style={styles.rowLeft}>
+              <Bell size={20} color={colors.stone500} />
+              <View style={styles.rowCopy}>
+                <Text style={styles.rowLabel}>Schedule reminders</Text>
+                <Text style={styles.reminderMeta}>
+                  {reminderEnabled
+                    ? `${scheduledOccurrences.length} occurrence${scheduledOccurrences.length === 1 ? '' : 's'} watched`
+                    : reminderDenied
+                    ? 'Blocked in device settings'
+                    : 'Local reminders for recurring income and expenses'}
+                </Text>
+              </View>
+            </View>
+            {reminderBusy ? (
+              <ActivityIndicator color={colors.rust} />
+            ) : (
+              <Switch
+                value={reminderEnabled}
+                onValueChange={handleReminderToggle}
+                trackColor={{ true: colors.rust, false: colors.chip }}
+                thumbColor={colors.cream}
+              />
+            )}
+          </View>
+          {reminderEnabled ? (
+            <Pressable
+              onPress={handleReminderSync}
+              disabled={reminderBusy || !hasOccurrences}
+              style={[
+                styles.reminderSyncBtn,
+                (reminderBusy || !hasOccurrences) && { opacity: 0.4 },
+              ]}
+            >
+              <Text style={styles.reminderSyncLabel}>Sync now</Text>
+            </Pressable>
+          ) : reminderDenied ? (
+            <Pressable
+              onPress={() => Linking.openSettings().catch(() => undefined)}
+              style={styles.reminderSyncBtn}
+            >
+              <Text style={styles.reminderSyncLabel}>Open device settings</Text>
+            </Pressable>
+          ) : null}
+          {reminderNote ? <Text style={styles.reminderNote}>{reminderNote}</Text> : null}
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.currencyRow}>
+          <View style={styles.rowLeft}>
+            <DollarSign size={20} color={colors.stone500} />
+            <Text style={styles.rowLabel}>Reporting Currency</Text>
+          </View>
+          <View style={styles.currencyToggle}>
+            {REPORTING_CURRENCY_OPTIONS.map((option) => (
+              <Pressable
+                key={option.code}
+                onPress={() => setReportingCurrency(option)}
+                style={[
+                  styles.currencyBtn,
+                  reportingCurrency.code === option.code && { backgroundColor: colors.rust },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.currencyBtnText,
+                    reportingCurrency.code === option.code && { color: colors.paper },
+                  ]}
+                >
+                  {option.code}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </View>
+
+      {modern ? (
+        <>
+          {dataSection}
+          {categoriesSection}
+          <Text style={styles.sectionHeader}>Colours and fonts</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showTheme }}
+            onPress={() => setShowTheme(!showTheme)}
+            style={[styles.card, styles.fold]}
+          >
+            <Palette size={20} color={colors.stone500} />
+            <Text style={[styles.rowLabel, { flex: 1 }]}>
+              {presets.find((p) => p.id === presetId)?.name}, {fontPairs.find((f) => f.id === fontPairId)?.name}
+            </Text>
+            {showTheme ? <ChevronUp size={18} color={colors.stone500} /> : <ChevronDown size={18} color={colors.stone500} />}
+          </Pressable>
+          {showTheme ? themeCard : null}
+        </>
+      ) : (
+        <>
+          <Text style={styles.sectionHeader}>Theme</Text>
+          {themeCard}
+          {categoriesSection}
+          {dataSection}
+        </>
+      )}
 
       <Text style={styles.sectionHeader}>About</Text>
       <View style={styles.card}>
@@ -577,7 +620,7 @@ export function SettingsScreen() {
         >
           <View style={styles.rowLeft}>
             <ShieldCheck size={20} color={colors.stone500} />
-            <View>
+            <View style={styles.rowCopy}>
               <Text style={styles.rowLabel}>How data is handled</Text>
               <Text style={styles.aboutMeta}>
                 What stays on this device and what doesn't
@@ -596,7 +639,7 @@ export function SettingsScreen() {
         >
           <View style={styles.rowLeft}>
             <FileText size={20} color={colors.stone500} />
-            <View>
+            <View style={styles.rowCopy}>
               <Text style={styles.rowLabel}>Privacy policy</Text>
               <Text style={styles.aboutMeta}>Opens in your browser</Text>
             </View>
@@ -613,7 +656,7 @@ export function SettingsScreen() {
         >
           <View style={styles.rowLeft}>
             <Info size={20} color={colors.stone500} />
-            <View>
+            <View style={styles.rowCopy}>
               <Text style={styles.rowLabel}>Show intro again</Text>
               <Text style={styles.aboutMeta}>Replay the welcome screens</Text>
             </View>
@@ -661,7 +704,8 @@ export function SettingsScreen() {
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
+    fold: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16 },
     headerTitle: { fontFamily: fonts.displayLight, fontSize: 32, color: colors.ink, marginBottom: 8 },
     container: { gap: 24 },
     card: {
@@ -685,7 +729,9 @@ const createStyles = (colors: any) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
+      flexShrink: 1,
     },
+    rowCopy: { flexShrink: 1 },
     rowLabel: {
       fontFamily: fonts.bodyMedium,
       fontSize: 15,

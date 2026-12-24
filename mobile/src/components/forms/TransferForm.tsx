@@ -22,6 +22,7 @@ import { convertExchangeAmount } from '../../services/exchangeRates';
 import { formatCurrencyAmount } from '../../utils/currency';
 import { Field } from './AddCategorySheet';
 import { DatePickerSheet } from './DatePickerSheet';
+import { createLookStyles } from '../../lookStyles';
 
 interface TransferFormProps {
   visible: boolean;
@@ -435,7 +436,7 @@ export function TransferForm({ visible, mode, pairId, onClose }: TransferFormPro
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

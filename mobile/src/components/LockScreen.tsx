@@ -4,6 +4,7 @@ import { Lock } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useLock } from '../context/LockContext';
 import { fonts } from '../theme';
+import { createLookStyles } from '../lookStyles';
 
 export function LockScreen() {
   const { colors } = useTheme();
@@ -37,7 +38,7 @@ export function LockScreen() {
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     container: {
       ...StyleSheet.absoluteFillObject,
       backgroundColor: colors.paper,

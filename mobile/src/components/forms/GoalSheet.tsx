@@ -18,6 +18,7 @@ import { useBudget } from '../../context/BudgetContext';
 import type { Goal } from '../../types';
 import { fonts } from '../../theme';
 import { DatePickerSheet } from './DatePickerSheet';
+import { createLookStyles } from '../../lookStyles';
 
 interface GoalSheetProps {
   visible: boolean;
@@ -466,7 +467,7 @@ function ManageRow({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

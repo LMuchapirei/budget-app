@@ -24,6 +24,8 @@ import { useBudget } from '../../context/BudgetContext';
 import type { LedgerAccount, LedgerType } from '../../types';
 import { fonts } from '../../theme';
 import { REPORTING_CURRENCY_OPTIONS } from '../../utils/currency';
+import { Field } from './AddCategorySheet';
+import { createLookStyles } from '../../lookStyles';
 
 const ACCOUNT_TYPES: { id: LedgerType; label: string }[] = [
   { id: 'cash', label: 'Cash' },
@@ -506,26 +508,6 @@ export function LedgerSheet({ visible, mode, ledger, onClose }: LedgerSheetProps
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  const { colors } = useTheme();
-  return (
-    <View style={{ gap: 6 }}>
-      <Text
-        style={{
-          fontFamily: fonts.bodyMedium,
-          fontSize: 10,
-          letterSpacing: 1.5,
-          textTransform: 'uppercase',
-          color: colors.stone500,
-        }}
-      >
-        {label}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
 function ManageRow({
   icon,
   label,
@@ -574,7 +556,7 @@ function ManageRow({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

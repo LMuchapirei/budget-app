@@ -10,6 +10,7 @@ import type { ParsedBackup } from '../../services/backup/format';
 import { BackupError, parseBackup } from '../../services/backup/format';
 import { storage } from '../../services/storage';
 import { fonts } from '../../theme';
+import { createLookStyles } from '../../lookStyles';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -146,7 +147,7 @@ export function RestoreSheet({ visible, onClose }: { visible: boolean; onClose: 
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

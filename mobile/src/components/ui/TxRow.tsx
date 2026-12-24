@@ -21,6 +21,7 @@ import {
   getRecurringDescription,
   parseISODate,
 } from '../../utils/recurring';
+import { createLookStyles } from '../../lookStyles';
 
 interface TxRowProps {
   t: Transaction;
@@ -71,7 +72,7 @@ export function TxRow({ t, isLast, customCategories, onEdit, showDate = true }: 
         t.transferDirection === 'out' ? 'to' : 'from'
       } ${counterpartLedger?.name ?? 'another account'}`
     : [t.category === t.description ? '' : t.category, ledger?.name ?? 'Cash'].filter(Boolean).join(' · ');
-  const rowMeta = showDate ? `${transferMeta} · ${formatShortDate(t.date)}` : transferMeta;
+  const rowMeta = showDate ? `${transferMeta} · ${formatShortDate(t.date).replace(' ', '\u00a0')}` : transferMeta;
   const edits = useMemo(
     () => transactionEditHistory.filter((edit) => edit.transactionId === t.id),
     [transactionEditHistory, t.id],
@@ -330,7 +331,9 @@ function TransactionDetailsModal({
   onEdit?: () => void;
   formatMoney: (n: number) => string;
 }) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
+  const modern = look === 'modern';
+  const { customCategories } = useBudget();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isIncome = transaction.type === 'income';
   const isTransfer = Boolean(transaction.transferPairId);
@@ -355,7 +358,7 @@ function TransactionDetailsModal({
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>
-              {isTransfer ? 'Transfer' : 'Transaction'}
+              {isTransfer ? 'Transfer' : modern ? 'Entry' : 'Transaction'}
             </Text>
             <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close transaction details">
               <X size={20} color={colors.stone500} />
@@ -367,6 +370,9 @@ function TransactionDetailsModal({
             contentContainerStyle={styles.sheetScroll}
           >
             <View style={styles.detailHero}>
+              {modern && !isTransfer ? (
+                <CategoryBadge category={transaction.category} customCategories={customCategories} name={transaction.description} size={46} />
+              ) : (
               <View style={[styles.detailDot, { backgroundColor: `${accent}22` }]}>
                 {isTransfer ? (
                   <ArrowLeftRight size={17} color={accent} />
@@ -374,6 +380,7 @@ function TransactionDetailsModal({
                   <View style={[styles.txDotInner, { backgroundColor: accent }]} />
                 )}
               </View>
+              )}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.detailTitle}>{transferTitle}</Text>
                 <Text style={styles.detailMeta}>{transferMeta}</Text>
@@ -384,7 +391,7 @@ function TransactionDetailsModal({
               </Text>
             </View>
 
-            <View style={styles.detailGrid}>
+            <View style={[styles.detailGrid, modern && styles.detailList]}>
               <DetailItem label="Type" value={isTransfer ? 'transfer' : transaction.type} />
               {isTransfer ? (
                 <DetailItem
@@ -418,20 +425,20 @@ function TransactionDetailsModal({
               >
                 <Pencil size={16} color={colors.paper} />
                 <Text style={styles.primaryActionLabel}>
-                  {isTransfer ? 'Edit transfer' : 'Edit transaction'}
+                  {isTransfer ? 'Edit transfer' : modern ? 'Edit entry' : 'Edit transaction'}
                 </Text>
               </Pressable>
             )}
 
             <View style={styles.auditSection}>
               <View style={styles.auditHeader}>
-                <Text style={styles.auditTitle}>Audit Trail</Text>
+                <Text style={styles.auditTitle}>{modern ? 'Changes' : 'Audit Trail'}</Text>
                 <Text style={styles.auditCount}>{edits.length} edits</Text>
               </View>
 
               {edits.length === 0 ? (
                 <View style={styles.auditEmpty}>
-                  <Text style={styles.auditEmptyText}>No edits recorded for this transaction.</Text>
+                  <Text style={styles.auditEmptyText}>{modern ? 'Not edited since it was added.' : 'No edits recorded for this transaction.'}</Text>
                 </View>
               ) : (
                 <View style={{ gap: 10 }}>
@@ -457,13 +464,13 @@ function TransactionDetailsModal({
 }
 
 function DetailItem({ label, value }: { label: string; value: string }) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <View style={styles.detailItem}>
+    <View style={look === 'modern' ? styles.detailLine : styles.detailItem}>
       <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue} numberOfLines={2}>
+      <Text style={[styles.detailValue, look === 'modern' && styles.detailLineValue]} numberOfLines={2}>
         {value}
       </Text>
     </View>
@@ -471,7 +478,18 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
+    detailList: { flexDirection: 'column', flexWrap: 'nowrap', gap: 0 },
+    detailLine: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 20,
+      minHeight: 46,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.borderSoft,
+    },
+    detailLineValue: { flexShrink: 1, textAlign: 'right', marginTop: 0 },
     classicRow: { alignItems: 'flex-start', paddingVertical: 14 },
     classicDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
     classicDescription: { fontFamily: fonts.display, lineHeight: 19 },

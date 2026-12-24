@@ -23,6 +23,7 @@ import { Field, AddCategorySheet } from './AddCategorySheet';
 import { DatePickerSheet } from './DatePickerSheet';
 import type { EntryDraft } from './QuickAddSheet';
 import { parseAmount } from '../../utils/quickItems';
+import { createLookStyles } from '../../lookStyles';
 
 interface TransactionFormProps {
   onClose: () => void;
@@ -562,7 +563,7 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

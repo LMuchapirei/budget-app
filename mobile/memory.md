@@ -9,6 +9,12 @@ Last updated: 2026-05-03
 - Entry: `./index.ts` in `package.json`.
 - Reanimated was removed because it caused opaque iOS runtime crashes. Do not reintroduce `react-native-reanimated` unless the native/dev-build setup is verified first.
 
+## Two Looks
+
+- `look` in the theme preferences is `modern` or `classic`. Both must show the same data and actions.
+- Styles shared by both looks use `createLookStyles(colors, {...})`. Write them for classic; `src/lookStyles.ts` adapts them for modern.
+- Where the layout itself differs, check `look` from `useTheme()`. Classic-only screens are in `classic` folders.
+
 ## Current Core Features
 
 - Local-first data storage with AsyncStorage through `src/services/storage.ts`.

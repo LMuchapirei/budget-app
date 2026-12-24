@@ -12,6 +12,7 @@ import { X } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme';
 import { Calendar } from './DateRangeSheet';
+import { createLookStyles } from '../../lookStyles';
 
 interface DatePickerSheetProps {
   visible: boolean;
@@ -126,7 +127,7 @@ export function DatePickerSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

@@ -33,6 +33,7 @@ import type {
 import { colorFor, fonts } from '../theme';
 import { dayLabel } from '../utils/leftToSpend';
 import { formatISODate } from '../utils/recurring';
+import { createLookStyles } from '../lookStyles';
 
 // Home shows the few that matter. The rest are one tap away.
 const FEW_ENTRIES = 5;
@@ -944,7 +945,7 @@ function CompletedGoalsSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     accountHero: {
       backgroundColor: colors.cream,
       borderRadius: 24,

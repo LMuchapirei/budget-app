@@ -5,7 +5,6 @@ import {
   NativeSyntheticEvent,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
   useWindowDimensions,
@@ -25,6 +24,7 @@ import { fonts } from '../theme';
 import { PRIVACY_POLICY_URL } from '../services/legal';
 import { DataHandlingSheet } from '../components/forms/DataHandlingSheet';
 import { RestoreSheet } from '../components/forms/RestoreSheet';
+import { createLookStyles } from '../lookStyles';
 
 interface OnboardingScreenProps {
   onComplete: () => void;
@@ -42,7 +42,7 @@ const SLIDES: Slide[] = [
     Icon: Wallet,
     eyebrow: 'Welcome',
     title: 'Take control of your money.',
-    body: 'Homwe keeps every transaction on your device, never on a server. No accounts, no trackers, no surprises.',
+    body: 'Homwe keeps every transaction on your device, never on a server. No sign-up, no trackers, no surprises.',
   },
   {
     Icon: TrendingUp,
@@ -196,7 +196,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     root: {
       flex: 1,
       backgroundColor: colors.paper,

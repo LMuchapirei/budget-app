@@ -31,6 +31,7 @@ import {
   summarizeEvidence,
   type PaymentEvidenceAnalysisContext,
 } from '../../utils/paymentEvidence';
+import { createLookStyles } from '../../lookStyles';
 
 interface PaymentEvidencePreviewSheetProps {
   visible: boolean;
@@ -195,7 +196,7 @@ export function PaymentEvidencePreviewSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

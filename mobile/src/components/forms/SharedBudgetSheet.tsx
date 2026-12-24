@@ -29,6 +29,7 @@ import { CATEGORIES, fonts } from '../../theme';
 import { currencyOptionFromCode, formatCurrencyAmount } from '../../utils/currency';
 import { BudgetScanner } from '../sharing/BudgetScanner';
 import { QrFrames } from '../sharing/QrFrames';
+import { createLookStyles } from '../../lookStyles';
 
 type Step =
   | { name: 'start' }
@@ -637,7 +638,7 @@ export function SharedBudgetSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

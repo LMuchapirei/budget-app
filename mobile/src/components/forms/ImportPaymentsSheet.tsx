@@ -29,6 +29,7 @@ import {
   suggestCategory,
 } from '../../utils/paymentMessages';
 import { formatDisplayDate, formatISODate } from '../../utils/recurring';
+import { createLookStyles } from '../../lookStyles';
 
 interface Candidate {
   importKey: string;
@@ -408,7 +409,7 @@ export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaym
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

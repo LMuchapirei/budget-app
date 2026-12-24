@@ -481,8 +481,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       ({
         ...applyAccent(basePalette, preferences.accent),
         _fontPair: preferences.fontPair,
+        _look: preferences.look,
       } as Colors),
-    [basePalette, preferences.accent, preferences.fontPair],
+    [basePalette, preferences.accent, preferences.fontPair, preferences.look],
   );
 
   const fontPair = useMemo<FontPair>(

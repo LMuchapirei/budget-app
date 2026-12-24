@@ -25,6 +25,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useBudget } from '../../context/BudgetContext';
 import { fonts, colorFor } from '../../theme';
 import type { Transaction, ViewTab } from '../../types';
+import { createLookStyles } from '../../lookStyles';
 
 interface QuickActionsSheetProps {
   visible: boolean;
@@ -59,7 +60,7 @@ export function QuickActionsSheet({
   onNavigate,
   onSelectTransaction,
 }: QuickActionsSheetProps) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
     transactions,
@@ -159,7 +160,7 @@ export function QuickActionsSheet({
     },
     {
       Icon: TrendingUp,
-      label: 'Projections',
+      label: look === 'modern' ? 'Looking ahead' : 'Projections',
       description: '12-month forecast from recurring entries.',
       onPress: handleAction(() => onNavigate('projections')),
       accent: colors.ink,
@@ -321,7 +322,7 @@ export function QuickActionsSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

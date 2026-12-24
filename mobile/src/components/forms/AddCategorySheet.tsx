@@ -51,6 +51,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useBudget } from '../../context/BudgetContext';
 import type { CustomCategory, TxType } from '../../types';
 import { CATEGORIES, fonts } from '../../theme';
+import { createLookStyles } from '../../lookStyles';
 
 interface FieldProps {
   label: string;
@@ -58,17 +59,14 @@ interface FieldProps {
 }
 
 export function Field({ label, children }: FieldProps) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
   return (
     <View style={{ gap: 6 }}>
       <Text
-        style={{
-          fontFamily: fonts.bodyMedium,
-          fontSize: 10,
-          letterSpacing: 1.6,
-          textTransform: 'uppercase',
-          color: colors.stone500,
-        }}
+        style={[
+          { fontFamily: fonts.bodyMedium, color: colors.stone500 },
+          look === 'classic' ? { fontSize: 10, letterSpacing: 1.6, textTransform: 'uppercase' } : { fontSize: 13 },
+        ]}
       >
         {label}
       </Text>
@@ -510,7 +508,7 @@ export function AddCategorySheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

@@ -82,9 +82,9 @@ export function MonthOverview({ showAllTime }: { showAllTime?: boolean }) {
       start.getDate() === 1 &&
       end.getDate() === new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
     if (sameMonth && startOfMonth) {
-      return start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase();
+      return start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     }
-    return 'SELECTED PERIOD';
+    return 'Selected period';
   }, [dateFilter]);
 
   const previousLabel = `${shortDate(previousRange.startDate)} – ${shortDate(previousRange.endDate)}`;

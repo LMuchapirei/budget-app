@@ -18,6 +18,7 @@ import { ALL_LEDGER_ID, useBudget } from '../../context/BudgetContext';
 import type { Budget, Category } from '../../types';
 import { fonts, CATEGORIES, colorFor } from '../../theme';
 import { currencyOptionFromCode } from '../../utils/currency';
+import { createLookStyles } from '../../lookStyles';
 
 interface BudgetSheetProps {
   visible: boolean;
@@ -352,7 +353,7 @@ export function BudgetSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

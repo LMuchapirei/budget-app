@@ -28,6 +28,7 @@ import {
   analyzePaymentEvidenceText,
   summarizeEvidence,
 } from '../../utils/paymentEvidence';
+import { createLookStyles } from '../../lookStyles';
 
 interface ConfirmOccurrenceSheetProps {
   visible: boolean;
@@ -52,7 +53,8 @@ export function ConfirmOccurrenceSheet({
   onConfirm,
   onClose,
 }: ConfirmOccurrenceSheetProps) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
+  const modern = look === 'modern';
   const { activeLedgers, ledgers } = useBudget();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [amount, setAmount] = useState('');
@@ -234,7 +236,7 @@ export function ConfirmOccurrenceSheet({
         <View style={styles.sheet}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHead}>
-            <Text style={styles.sheetTitle}>Confirm occurrence</Text>
+            <Text style={styles.sheetTitle}>{modern ? 'Payment details' : 'Confirm occurrence'}</Text>
             <Pressable onPress={closeWithoutSaving} hitSlop={8}>
               <X size={20} color={colors.stone500} />
             </Pressable>
@@ -260,7 +262,7 @@ export function ConfirmOccurrenceSheet({
                 </View>
               </Field>
 
-              <Field label="Post date">
+              <Field label={modern ? 'Paid on' : 'Post date'}>
                 <Pressable onPress={() => setShowDatePicker(true)} style={styles.dateButton}>
                   <CalendarDays size={15} color={colors.stone500} />
                   <Text style={styles.dateButtonText}>{formatDateLabel(date)}</Text>
@@ -443,7 +445,7 @@ export function ConfirmOccurrenceSheet({
             style={[styles.submit, !canConfirm && { opacity: 0.4 }]}
           >
             <Text style={styles.submitLabel}>
-              {evidenceDrafts.length > 0 ? 'Post with proof' : 'Post transaction'}
+              {modern ? 'Save payment' : evidenceDrafts.length > 0 ? 'Post with proof' : 'Post transaction'}
             </Text>
           </Pressable>
         </View>
@@ -476,7 +478,7 @@ export function ConfirmOccurrenceSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

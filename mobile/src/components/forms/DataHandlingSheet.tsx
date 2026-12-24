@@ -26,6 +26,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme';
 import { PRIVACY_POLICY_URL } from '../../services/legal';
+import { createLookStyles } from '../../lookStyles';
 
 interface DataHandlingSheetProps {
   visible: boolean;
@@ -158,7 +159,7 @@ export function DataHandlingSheet({ visible, onClose }: DataHandlingSheetProps) 
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

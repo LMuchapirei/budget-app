@@ -15,12 +15,14 @@ import { colorFor, fonts } from '../theme';
 import { BarChart } from '../charts/BarChart';
 import { Section, Empty, Legend } from '../components/ui/Layout';
 import { TxRow } from '../components/ui/TxRow';
+import { CategoryBadge } from '../components/CategoryBadge';
 import { MonthOverview } from '../components/MonthOverview';
 import { MonthPicker } from '../components/MonthPicker';
 import type { CustomCategory, Transaction } from '../types';
 import { monthlyTotals } from '../utils/chartData';
 import { formatCompactCurrencyAmount } from '../utils/currency';
 import { formatISODate } from '../utils/recurring';
+import { createLookStyles } from '../lookStyles';
 
 const MS_PER_DAY = 86400000;
 
@@ -164,7 +166,7 @@ export function ReportsScreen() {
 
       {overBudget.length > 0 ? (
         <Section
-          title="Over Budget"
+          title={look === 'modern' ? 'Over budget' : 'Over Budget'}
           subtitle={`${overBudget.length} ${overBudget.length === 1 ? 'category' : 'categories'} in ${reportingCurrency.code}`}
         >
           <View style={{ gap: 10 }}>
@@ -208,7 +210,7 @@ export function ReportsScreen() {
       ) : null}
 
       <Section
-        title="Spending by Category"
+        title={look === 'modern' ? 'By category' : 'Spending by Category'}
         subtitle={`${formatMoney(totalExpenses)} total`}
       >
         {byCategory.length === 0 ? (
@@ -231,18 +233,22 @@ export function ReportsScreen() {
                   >
                     <View style={styles.legendRow}>
                       <View style={styles.legendLabelGroup}>
-                        <View
-                          style={[
-                            styles.legendDot,
-                            { backgroundColor: colorFor(c.name, customCategories) },
-                          ]}
-                        />
+                        {look === 'modern' ? (
+                          <CategoryBadge category={c.name} customCategories={customCategories} size={34} />
+                        ) : (
+                          <View
+                            style={[
+                              styles.legendDot,
+                              { backgroundColor: colorFor(c.name, customCategories) },
+                            ]}
+                          />
+                        )}
                         <Text style={styles.legendName}>{c.name}</Text>
                       </View>
                       <View style={styles.legendValueGroup}>
                         <Text style={styles.legendValue}>
                           {formatMoney(c.value)}{' '}
-                          <Text style={styles.legendPct}>· {pct.toFixed(1)}%</Text>
+                          <Text style={[styles.legendPct, look === 'modern' && { color: colors.stone500 }]}>· {pct.toFixed(1)}%</Text>
                         </Text>
                         <ChevronRight size={13} color={colors.stone400} />
                       </View>
@@ -396,7 +402,7 @@ function CategoryDrilldownSheet({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     scopeBar: {
       flexDirection: 'row',
       alignItems: 'center',

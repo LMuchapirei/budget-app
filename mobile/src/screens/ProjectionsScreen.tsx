@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useBudget } from '../context/BudgetContext';
 import { LineChart } from '../charts/LineChart';
@@ -11,13 +11,19 @@ import {
   deriveScheduledOccurrences,
   formatDisplayDate,
   formatISODate,
+  getFrequencyLabel,
   getNextOccurrenceDate,
+  normalizeRecurringSchedule,
   isFirstPayment,
   getRecurringDescription,
 } from '../utils/recurring';
+import { ScheduleRow } from '../components/ScheduleRow';
+import { dueLabel } from '../utils/leftToSpend';
+import { createLookStyles } from '../lookStyles';
 
 export function ProjectionsScreen() {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
+  const modern = look === 'modern';
   const {
     transactions,
     transactionEditHistory,
@@ -110,7 +116,7 @@ export function ProjectionsScreen() {
   return (
     <View style={{ gap: 32 }}>
       <View style={styles.heroDark}>
-        <Text style={styles.heroEyebrow}>Recurring outlook</Text>
+        <Text style={styles.heroEyebrow}>{modern ? 'If things carry on like this' : 'Recurring outlook'}</Text>
         <Text style={styles.heroTitle}>
           About{' '}
           <Text style={[styles.heroEm, { color: positive ? '#9BC4A8' : '#D89992' }]}>
@@ -171,11 +177,31 @@ export function ProjectionsScreen() {
       </Section>
 
       <Section
-        title="Schedule Calendar"
-        subtitle={`${upcoming.slice(0, 8).length} upcoming in ${reportingCurrency.code}`}
+        title={modern ? 'Coming up' : 'Schedule Calendar'}
+        subtitle={modern ? undefined : `${upcoming.slice(0, 8).length} upcoming in ${reportingCurrency.code}`}
       >
         {upcoming.length === 0 ? (
           <Empty msg="No upcoming recurring due dates." />
+        ) : modern ? (
+          <View style={styles.listCard}>
+            {upcoming.slice(0, 8).map((occurrence, index) => (
+              <ScheduleRow
+                key={occurrence.id}
+                source={occurrence.source}
+                first={index === 0}
+                meta={[
+                  dueLabel(occurrence.daysUntilDue),
+                  formatDisplayDate(occurrence.dueDate),
+                  occurrence.status === 'postponed' ? 'Postponed' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                amount={formatReportingMoney(
+                  amountInReportingCurrency(occurrence.amount, occurrence.source.ledgerId),
+                )}
+              />
+            ))}
+          </View>
         ) : (
           <View style={{ gap: 10 }}>
             {upcoming.slice(0, 8).map((occurrence) => {
@@ -216,9 +242,34 @@ export function ProjectionsScreen() {
         )}
       </Section>
 
-      <Section title="Recurring Items" subtitle={`${recurring.length} schedules in ${reportingCurrency.code}`}>
+      <Section title={modern ? 'Everything that repeats' : 'Recurring Items'} subtitle={modern ? String(recurring.length) : `${recurring.length} schedules in ${reportingCurrency.code}`}>
         {recurring.length === 0 ? (
           <Empty msg="No recurring transactions yet." />
+        ) : modern ? (
+          <View style={styles.listCard}>
+            {recurring.map((t, index) => {
+              const schedule = normalizeRecurringSchedule(t);
+              const nextDue = schedule?.paused
+                ? null
+                : upcoming.find((occurrence) => occurrence.source.id === t.id)?.dueDate ?? getNextOccurrenceDate(t);
+              return (
+                <ScheduleRow
+                  key={t.id}
+                  source={t}
+                  first={index === 0}
+                  meta={[
+                    getFrequencyLabel(schedule),
+                    schedule?.paused ? 'Paused' : nextDue ? `next ${formatDisplayDate(nextDue)}` : 'Finished',
+                    schedule?.endDate ? `until ${formatDisplayDate(schedule.endDate)}` : '',
+                    schedule?.reminderDaysBefore ? `reminder ${schedule.reminderDaysBefore}d before` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  amount={formatReportingMoney(amountInReportingCurrency(t.amount, t.ledgerId))}
+                />
+              );
+            })}
+          </View>
         ) : (
           <View style={{ gap: 10 }}>
             {recurring.map((t) => {
@@ -253,8 +304,8 @@ export function ProjectionsScreen() {
       </Section>
 
       <Section
-        title="Projection Edit Trail"
-        subtitle={`${transactionEditHistory.length} edits in ${reportingCurrency.code}`}
+        title={modern ? 'Changes to your plan' : 'Projection Edit Trail'}
+        subtitle={modern ? undefined : `${transactionEditHistory.length} edits in ${reportingCurrency.code}`}
       >
         {transactionEditHistory.length === 0 ? (
           <Empty msg="Edited recurring transactions will show their projection impact here." />
@@ -319,7 +370,14 @@ function formatDay(iso: string) {
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
+    listCard: {
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.borderSoft,
+      backgroundColor: colors.cream,
+    },
     heroDark: {
       backgroundColor: colors.ink,
       borderRadius: 22,

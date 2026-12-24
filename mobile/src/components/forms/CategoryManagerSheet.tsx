@@ -13,6 +13,7 @@ import { useBudget } from '../../context/BudgetContext';
 import { CATEGORIES, colorFor, fonts } from '../../theme';
 import type { CustomCategory, TxType } from '../../types';
 import { AddCategorySheet, getCategoryIcon } from './AddCategorySheet';
+import { createLookStyles } from '../../lookStyles';
 
 interface CategoryManagerSheetProps {
   visible: boolean;
@@ -204,7 +205,7 @@ function CategoryRow({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     modalBackdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

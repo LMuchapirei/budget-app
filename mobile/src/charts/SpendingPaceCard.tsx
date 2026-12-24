@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Legend } from '../components/ui/Layout';
 import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
@@ -8,6 +8,7 @@ import { comparisonRange, spendingPace } from '../utils/chartData';
 import { formatISODate, parseISODate } from '../utils/recurring';
 import type { Transaction } from '../types';
 import { LineChart } from './LineChart';
+import { createLookStyles } from '../lookStyles';
 
 const shortDate = (iso: string) =>
   parseISODate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -102,7 +103,7 @@ export function SpendingPaceCard({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     card: {
       backgroundColor: colors.cream,
       borderRadius: 20,

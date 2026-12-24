@@ -14,6 +14,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { DateFilter } from '../../context/BudgetContext';
 import { fonts } from '../../theme';
 import { formatISODate } from '../../utils/recurring';
+import { createLookStyles } from '../../lookStyles';
 
 const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const MONTHS_LONG = [
@@ -401,7 +402,7 @@ export function DateRangeSheet({ visible, current, onApply, onClose }: DateRange
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const calStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     cal: {
       backgroundColor: colors.paper,
       borderRadius: 16,
@@ -476,7 +477,7 @@ const calStyles = (colors: any) =>
   });
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
     sheet: {

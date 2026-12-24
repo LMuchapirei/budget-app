@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme';
+import { createLookStyles } from '../../lookStyles';
 
 interface MonthlySummaryProps {
   eyebrow: string;
@@ -191,7 +192,7 @@ function DeltaBadge({
 }
 
 const createStyles = (colors: any) =>
-  StyleSheet.create({
+  createLookStyles(colors, {
     card: {
       backgroundColor: colors.cream,
       borderRadius: 22,

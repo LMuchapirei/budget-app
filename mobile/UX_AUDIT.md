@@ -10,8 +10,10 @@ and nothing here was checked on a phone. Test the top fixes with 3 to 5 people.
 **Progress:** 1, 2, 3, 5 and 6 are built, along with category icons and the add
 button in the bar. Nothing was removed: the month comparison, spending graph and
 all-time totals moved to Reports, and Projections is now *Looking ahead* there.
-The earlier layout is still available: *Settings, Look, Classic*. Quick add (9),
-the intro (8) and Settings (7) are still to do.
+The earlier layout is still available: *Settings, Look, Classic*. The Modern look
+reaches every screen and sheet through `src/lookStyles.ts`, which also covers most
+of 4, and Settings (7) now puts backup before themes. Quick add (9) and the
+intro's questions (8) are still to do.
 
 ## In short
 
