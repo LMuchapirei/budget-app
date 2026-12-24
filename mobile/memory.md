@@ -114,6 +114,14 @@ Last updated: 2026-05-03
 - `src/services/paymentEvidenceFiles.ts`: stores selected proof photos in app document storage and removes them when evidence is deleted.
 - `src/services/billNotifications.ts`: deprecated aliases for the older bill reminder function names.
 
+## Shared budgets
+
+- Offline sharing over QR codes; design and sync rules in `SHARED_BUDGETS_PLAN.md`.
+- `src/services/sharedBudgets/`: `model.ts` (publish, merge), `codec.ts` (QR format, validation), `ids.ts`. Pure logic is tested with `npm test`.
+- `src/components/forms/SharedBudgetSheet.tsx` runs share, join, sync and member management; `src/components/sharing/` has the code display and scanner.
+- `Budget.amount` on a shared budget is the shared cap in the shared currency, not the reporting currency.
+- Peer spending counts in `budgetProgress` only. It never enters `transactions`.
+
 ## Known Follow-Ups
 
 - Clean remaining encoded text artifacts in older screens if they appear in the UI.

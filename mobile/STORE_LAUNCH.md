@@ -159,6 +159,8 @@ Play Console → your app → **App content** → **Data safety**. Answers below
   - `PRIVACY_POLICY_URL` — must be a real, hosted URL (Notion / GitHub Pages / your domain). Both stores will reject with `example.com`.
   - `SUPPORT_EMAIL` — must be a real, monitored inbox.
 - [ ] **Privacy policy content** — must explicitly mention crash data collection if Sentry is enabled, the local-first storage model, and the user's right to delete via "Clear All Data".
+- [ ] **Shared budgets in the privacy policy** — explain that showing a QR code gives the scanner the display names, budget name and cap, and matching expense dates and amounts (descriptions only if enabled), directly between phones with no server, and that copies on other phones cannot be recalled.
+- [ ] **Shared budgets on real phones** — run the shared budget cases in `feature-test-script.md` on an iPhone and an Android phone. `expo-camera` and `expo-crypto` are native, so this needs a new store build, not an over-the-air update.
 - [ ] **Terms of Service** — recommended even though only Play Store strictly requires it for paid apps.
 - [ ] **App Store category**: Finance.
 - [ ] **App Store age rating**: complete the questionnaire (almost certainly 4+).

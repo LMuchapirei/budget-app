@@ -26,6 +26,9 @@ import type {
   PaymentEvidence,
   PaymentEvidenceDraft,
   TransferDraft,
+  SharedBudget,
+  SharedBudgetCore,
+  ShareProfile,
 } from '../types';
 import { storage } from '../services/storage';
 import {
@@ -58,6 +61,41 @@ import {
 } from '../services/scheduledNotifications';
 import { clearEvidenceFiles, deleteEvidenceFile } from '../services/paymentEvidenceFiles';
 import { paymentEvidenceId } from '../utils/paymentEvidence';
+import { newShareId } from '../services/sharedBudgets/ids';
+import {
+  LIMITS as SHARE_LIMITS,
+  allowMember,
+  cleanText,
+  merge as mergeShared,
+  monthKey,
+  ownEntries,
+  publish as publishShared,
+  removeMember,
+} from '../services/sharedBudgets/model';
+
+export interface MemberSpending {
+  id: string;
+  name: string;
+  isSelf: boolean;
+  isOwner: boolean;
+  /** Reporting currency. */
+  total: number;
+  /** Unix seconds; undefined for this phone, whose figures are always live. */
+  updatedAt?: number;
+  entries: { day: number; amount: number; note?: string }[];
+}
+
+export interface JoinOptions {
+  displayName: string;
+  category: Category;
+  ledgerId?: string;
+  shareNotes: boolean;
+}
+
+export type ReceiveResult =
+  | { status: 'unknown' }
+  | { status: 'removed'; name: string }
+  | { status: 'merged'; budgetId: string; name: string; updated: string[] };
 
 export interface DateFilter {
   startDate: string; // YYYY-MM-DD
@@ -102,6 +140,20 @@ interface BudgetContextValue {
   addBudget: (b: Omit<Budget, 'id' | 'createdAt'>) => void;
   updateBudget: (b: Budget) => void;
   removeBudget: (id: string) => void;
+  sharedBudgets: SharedBudget[];
+  shareProfile: ShareProfile | null;
+  sharedForBudget: (budgetId: string) => SharedBudget | undefined;
+  startSharing: (budgetId: string, displayName: string, shareNotes: boolean) => SharedBudget | null;
+  /** Bring our own figures up to date and return the copy to show as codes. */
+  publishSharedBudget: (budgetId: string) => SharedBudget | null;
+  receiveSharedBudget: (incoming: SharedBudgetCore) => ReceiveResult;
+  /** Returns the joined budget, or a message explaining why it can't be joined. */
+  joinSharedBudget: (incoming: SharedBudgetCore, options: JoinOptions) => SharedBudget | string;
+  stopSharing: (budgetId: string) => void;
+  setShareNotes: (budgetId: string, shareNotes: boolean) => void;
+  removeSharedMember: (budgetId: string, memberId: string) => void;
+  allowSharedMember: (budgetId: string, memberId: string) => void;
+  sharedSpending: (budgetId: string, month: string) => MemberSpending[];
   goals: Goal[];
   goalProgress: GoalProgress[];
   addGoal: (g: Omit<Goal, 'id' | 'createdAt' | 'status' | 'completedAt'>) => void;
@@ -264,6 +316,8 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [sharedBudgets, setSharedBudgets] = useState<SharedBudget[]>([]);
+  const [shareProfile, setShareProfile] = useState<ShareProfile | null>(null);
   const [scheduledOccurrenceRecords, setScheduledOccurrenceRecords] = useState<ScheduledOccurrenceRecord[]>([]);
   const [paymentEvidence, setPaymentEvidence] = useState<PaymentEvidence[]>([]);
   const [scheduledNotificationStatus, setScheduledNotificationStatus] =
@@ -327,6 +381,9 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
 
         const savedGoals = storage.getGoals ? await storage.getGoals() : [];
         if (savedGoals) setGoals(savedGoals);
+
+        setSharedBudgets(await storage.getSharedBudgets());
+        setShareProfile(await storage.getShareProfile());
 
         const savedScheduledOccurrenceRecords = storage.getScheduledOccurrenceRecords
           ? await storage.getScheduledOccurrenceRecords()
@@ -417,6 +474,15 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const persistSharedBudgets = useCallback(async (next: SharedBudget[]) => {
+    setSharedBudgets(next);
+    try {
+      await storage.saveSharedBudgets(next);
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
   const persistGoals = useCallback(async (next: Goal[]) => {
     setGoals(next);
     try {
@@ -445,8 +511,20 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const ledgerCurrencyCodes = useMemo(
-    () => Array.from(new Set(ledgers.map((ledger) => normalizeCurrencyCode(ledger.currencyCode)))),
-    [ledgers],
+    () => {
+      const codes = new Set(ledgers.map((ledger) => normalizeCurrencyCode(ledger.currencyCode)));
+      // Peers may spend in currencies none of our own accounts use.
+      for (const shared of sharedBudgets) {
+        codes.add(shared.currencyCode);
+        for (const member of shared.members) {
+          for (const entries of Object.values(member.months)) {
+            entries.forEach((entry) => codes.add(entry.currencyCode));
+          }
+        }
+      }
+      return Array.from(codes);
+    },
+    [ledgers, sharedBudgets],
   );
 
   const ledgerCurrencyKey = ledgerCurrencyCodes.join(',');
@@ -887,6 +965,9 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
 
   const removeBudget = (id: string) => {
     persistBudgets(budgets.filter((b) => b.id !== id));
+    if (sharedForBudget(id)) {
+      persistSharedBudgets(sharedBudgets.filter((s) => s.budgetId !== id));
+    }
   };
 
   const addGoal = (g: Omit<Goal, 'id' | 'createdAt' | 'status' | 'completedAt'>) => {
@@ -959,6 +1040,8 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     setCustomCategories([]);
     setBudgets([]);
     setGoals([]);
+    setSharedBudgets([]);
+    setShareProfile(null);
     setScheduledOccurrenceRecords([]);
     setPaymentEvidence([]);
     setScheduledNotificationStatus('unknown');
@@ -1032,6 +1115,200 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     return ledgers.find((ledger) => ledger.id === activeLedgerId) ?? null;
   }, [ledgers, activeLedgerId]);
 
+  const sharedForBudget = useCallback(
+    (budgetId: string) => sharedBudgets.find((s) => s.budgetId === budgetId),
+    [sharedBudgets],
+  );
+
+  const spendingSource = useCallback(
+    (budget: Budget) => ({
+      budget,
+      transactions,
+      defaultLedgerId: DEFAULT_LEDGER_ID,
+      currencyForLedger: ledgerCurrencyCodeForId,
+    }),
+    [ledgerCurrencyCodeForId, transactions],
+  );
+
+  const replaceShared = (next: SharedBudget) =>
+    persistSharedBudgets(sharedBudgets.map((s) => (s.id === next.id ? next : s)));
+
+  const ensureShareProfile = (displayName: string): ShareProfile => {
+    const profile = {
+      id: shareProfile?.id ?? newShareId(),
+      name: cleanText(displayName, SHARE_LIMITS.nameLength),
+    };
+    setShareProfile(profile);
+    storage.saveShareProfile(profile).catch(console.error);
+    return profile;
+  };
+
+  const startSharing = (budgetId: string, displayName: string, shareNotes: boolean) => {
+    const budget = budgets.find((b) => b.id === budgetId);
+    if (!budget || sharedForBudget(budgetId)) return null;
+    const now = new Date();
+    const profile = ensureShareProfile(displayName);
+    const plain = { ...budget, carryOver: false };
+    const shared = publishShared(
+      {
+        id: newShareId(),
+        budgetId,
+        ownerId: profile.id,
+        revision: 0,
+        name: '',
+        cap: 0,
+        currencyCode: reportingCurrency.code,
+        removedMembers: [],
+        members: [],
+        shareNotes,
+      },
+      profile,
+      spendingSource(plain),
+      now,
+    );
+    if (budget.carryOver) persistBudgets(budgets.map((b) => (b.id === budgetId ? plain : b)));
+    persistSharedBudgets([...sharedBudgets, shared]);
+    return shared;
+  };
+
+  const publishSharedBudget = (budgetId: string) => {
+    const shared = sharedForBudget(budgetId);
+    const budget = budgets.find((b) => b.id === budgetId);
+    if (!shared || !budget || !shareProfile) return null;
+    const next = publishShared(shared, shareProfile, spendingSource(budget), new Date());
+    replaceShared(next);
+    return next;
+  };
+
+  const receiveSharedBudget = (incoming: SharedBudgetCore): ReceiveResult => {
+    const local = sharedBudgets.find((s) => s.id === incoming.id);
+    if (!local || !shareProfile) return { status: 'unknown' };
+    const result = mergeShared(local, incoming, shareProfile.id, new Date());
+    if (result.selfRemoved) {
+      stopSharing(local.budgetId);
+      return { status: 'removed', name: local.name };
+    }
+    const { shared, updated } = result;
+    replaceShared(shared);
+    if (shared.ownerId !== shareProfile.id) {
+      // `amount` on a shared budget is always the shared cap, in its currency.
+      persistBudgets(
+        budgets.map((b) => (b.id === shared.budgetId ? { ...b, amount: shared.cap } : b)),
+      );
+    }
+    return { status: 'merged', budgetId: shared.budgetId, name: shared.name, updated };
+  };
+
+  const joinSharedBudget = (incoming: SharedBudgetCore, options: JoinOptions) => {
+    const selfId = shareProfile?.id;
+    if (incoming.removedMembers.some((m) => m.id === selfId)) {
+      return 'The owner removed you from this budget. Ask them to allow you back, then scan again.';
+    }
+    if (incoming.members.filter((m) => m.id !== selfId).length >= SHARE_LIMITS.members) {
+      return `This budget already has ${SHARE_LIMITS.members} members, which is the most it can hold.`;
+    }
+    const existing = budgets.find(
+      (b) => b.category === options.category && b.ledgerId === options.ledgerId,
+    );
+    if (existing && sharedForBudget(existing.id)) {
+      return `Your ${options.category} budget is already shared with another group. Pick a different category or account.`;
+    }
+
+    const now = new Date();
+    const budget: Budget = {
+      ...(existing ?? {
+        id: `${Date.now()}-shared`,
+        category: options.category,
+        period: 'monthly' as const,
+        ledgerId: options.ledgerId,
+        createdAt: now.toISOString(),
+      }),
+      amount: incoming.cap,
+      carryOver: false,
+    };
+    const profile = ensureShareProfile(options.displayName);
+    const shared = publishShared(
+      { ...incoming, budgetId: budget.id, shareNotes: options.shareNotes },
+      profile,
+      spendingSource(budget),
+      now,
+    );
+    persistBudgets(
+      existing ? budgets.map((b) => (b.id === budget.id ? budget : b)) : [budget, ...budgets],
+    );
+    persistSharedBudgets([...sharedBudgets, shared]);
+    return shared;
+  };
+
+  const stopSharing = (budgetId: string) => {
+    const shared = sharedForBudget(budgetId);
+    if (!shared) return;
+    // Back to a personal budget, whose amount is in the reporting currency.
+    if (canConvertCurrency(fxRates, shared.currencyCode, reportingCurrency.code)) {
+      persistBudgets(
+        budgets.map((b) =>
+          b.id === budgetId
+            ? {
+                ...b,
+                amount:
+                  Math.round(convertAmountToReporting(b.amount, shared.currencyCode).amount * 100) /
+                  100,
+              }
+            : b,
+        ),
+      );
+    }
+    persistSharedBudgets(sharedBudgets.filter((s) => s.id !== shared.id));
+  };
+
+  const setShareNotes = (budgetId: string, shareNotes: boolean) => {
+    const shared = sharedForBudget(budgetId);
+    if (shared) replaceShared({ ...shared, shareNotes });
+  };
+
+  const removeSharedMember = (budgetId: string, memberId: string) => {
+    const shared = sharedForBudget(budgetId);
+    if (shared && shared.ownerId === shareProfile?.id) {
+      replaceShared(removeMember(shared, memberId, new Date()));
+    }
+  };
+
+  const allowSharedMember = (budgetId: string, memberId: string) => {
+    const shared = sharedForBudget(budgetId);
+    if (shared && shared.ownerId === shareProfile?.id) {
+      replaceShared(allowMember(shared, memberId, new Date()));
+    }
+  };
+
+  const sharedSpending = useCallback(
+    (budgetId: string, month: string): MemberSpending[] => {
+      const shared = sharedForBudget(budgetId);
+      const budget = budgets.find((b) => b.id === budgetId);
+      if (!shared || !budget) return [];
+      return shared.members.map((member) => {
+        const isSelf = member.id === shareProfile?.id;
+        const raw = isSelf
+          ? ownEntries(spendingSource(budget), month)
+          : member.months[month] ?? [];
+        const entries = raw.map((entry) => ({
+          day: entry.day,
+          note: entry.note,
+          amount: convertAmountToReporting(entry.amount, entry.currencyCode).amount,
+        }));
+        return {
+          id: member.id,
+          name: member.name,
+          isSelf,
+          isOwner: member.id === shared.ownerId,
+          total: entries.reduce((sum, entry) => sum + entry.amount, 0),
+          updatedAt: isSelf ? undefined : member.revision,
+          entries,
+        };
+      });
+    },
+    [budgets, convertAmountToReporting, sharedForBudget, shareProfile?.id, spendingSource],
+  );
+
   const budgetProgress = useMemo<BudgetProgress[]>(() => {
     if (budgets.length === 0) return [];
     const now = new Date();
@@ -1061,10 +1338,31 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
 
     return budgets.map((budget) => {
       const missing = new Set<string>();
-      const baseCap = Number(budget.amount) || 0;
+      const shared = sharedForBudget(budget.id);
+      let baseCap = Number(budget.amount) || 0;
+      let peerSpent = 0;
+      let capKnown = true;
+      if (shared) {
+        const convert = (amount: number, code: string) => {
+          if (canConvertCurrency(fxRates, code, reportingCurrency.code)) {
+            return convertAmountToReporting(amount, code).amount;
+          }
+          missing.add(code);
+          return 0;
+        };
+        capKnown = canConvertCurrency(fxRates, shared.currencyCode, reportingCurrency.code);
+        baseCap = convert(baseCap, shared.currencyCode);
+        const month = monthKey(now);
+        for (const member of shared.members) {
+          if (member.id === shareProfile?.id) continue;
+          for (const entry of member.months[month] ?? []) {
+            peerSpent += convert(entry.amount, entry.currencyCode);
+          }
+        }
+      }
       let carryOverAmount = 0;
 
-      if (budget.carryOver && baseCap > 0) {
+      if (budget.carryOver && !shared && baseCap > 0) {
         let cursor = monthStart(parseBudgetDate(budget.createdAt));
         while (cursor < currentMonthStart) {
           const next = addMonths(cursor, 1);
@@ -1073,9 +1371,10 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const spent = spendForBudgetInRange(budget, currentMonthStart, nextMonthStart, missing);
+      const spent =
+        spendForBudgetInRange(budget, currentMonthStart, nextMonthStart, missing) + peerSpent;
       const cap = Math.max(0, baseCap + carryOverAmount);
-      const percent = cap > 0 ? spent / cap : spent > 0 ? 1 : 0;
+      const percent = cap > 0 ? spent / cap : spent > 0 && capKnown ? 1 : 0;
       let status: BudgetStatus = 'safe';
       if (percent >= 1) status = 'over';
       else if (percent >= 0.8) status = 'warning';
@@ -1092,7 +1391,16 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         missingCurrencyCodes: Array.from(missing),
       };
     });
-  }, [budgets, convertTransactionAmountToReporting, transactions]);
+  }, [
+    budgets,
+    convertAmountToReporting,
+    convertTransactionAmountToReporting,
+    fxRates,
+    reportingCurrency.code,
+    sharedForBudget,
+    shareProfile?.id,
+    transactions,
+  ]);
 
   const goalProgress = useMemo<GoalProgress[]>(() => {
     const today = new Date();
@@ -1644,6 +1952,18 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         addBudget,
         updateBudget,
         removeBudget,
+        sharedBudgets,
+        shareProfile,
+        sharedForBudget,
+        startSharing,
+        publishSharedBudget,
+        receiveSharedBudget,
+        joinSharedBudget,
+        stopSharing,
+        setShareNotes,
+        removeSharedMember,
+        allowSharedMember,
+        sharedSpending,
         goals,
         goalProgress,
         addGoal,

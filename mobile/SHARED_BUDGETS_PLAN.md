@@ -1,6 +1,6 @@
-# Shared budgets via QR: plan
+# Shared budgets via QR
 
-Status: proposed, nothing implemented yet.
+Status: built on `feat-offline-sync`. Not yet tested on physical phones.
 
 ## Goal
 
@@ -42,7 +42,7 @@ Current records can't be merged safely across phones. IDs come from
 modified time or deletion marker. The plan avoids merging transactions at all:
 
 - **Each member writes only their own spending.** It is published as one complete
-  snapshot per member per month, with a revision number that rises on change.
+  snapshot per member, with a revision number that rises every time a code is shown.
 - **Only the creator changes the name, cap or members**, with its own revision.
 - **Merging keeps the highest revision** of each snapshot. Rescanning is
   harmless, scan order doesn't matter, and edits and deletions carry over because
@@ -61,16 +61,16 @@ interface SharedBudget {
   cap: number;
   currencyCode: string;      // Budget has no currency today
   revision: number;
-  members: { id: string; name: string; removed?: boolean }[];
-  snapshots: MemberSnapshot[];
+  removedMembers: { id: string; name: string }[];
+  members: SharedMember[];
+  shareNotes: boolean;       // local only, like budgetId
 }
 
-interface MemberSnapshot {
-  memberId: string;
-  month: string;             // YYYY-MM
-  revision: number;
-  currencyCode: string;
-  entries: { day: number; amount: number; note?: string }[];
+interface SharedMember {
+  id: string;
+  name: string;
+  revision: number;          // Unix seconds, always rising
+  months: Record<string, { day: number; amount: number; currencyCode: string; note?: string }[]>;
 }
 ```
 
@@ -97,7 +97,8 @@ budgets in v1 because it needs full history from every member.
 transfer ID, index, total and checksum. Large payloads cycle through several
 codes and the scanner collects them in any order, showing progress.
 
-Measured with synthetic data, one month, at 600 characters per code:
+Codes hold 440 characters each. Early sizing with synthetic data, one month, at
+600 characters per code:
 
 | Members | Entries each | Codes, no descriptions | Codes, with descriptions |
 |---|---|---|---|
@@ -105,8 +106,9 @@ Measured with synthetic data, one month, at 600 characters per code:
 | 3 | 30 | 2 | 3 |
 | 5 | 40 | 3 | 5 |
 
-Including the previous month roughly doubles this. The 600 figure is a starting
-guess to tune on real phones.
+The smaller size and the previous month both add codes. Tune `FRAME_CHARS` in
+`codec.ts` on real phones. Months over 200 entries are sent as daily totals, and
+a budget holds at most 12 members.
 
 ## Dependencies (Expo SDK 54)
 
@@ -121,6 +123,11 @@ The two Expo packages are native, so this needs a new store build rather than an
 over-the-air update.
 
 ## Build order
+
+Steps 0 to 4 are done. State lives in `BudgetContext` rather than a separate
+context, because joining and leaving change budgets too. In step 5 the in-app copy
+and `STORE_LAUNCH.md` are done; the hosted privacy policy and the test on real
+phones remain.
 
 0. **Repair the baseline.** `npm ci` fails because `package-lock.json` lacks
    Sentry and `expo-sharing`. `tsc` has one error, at

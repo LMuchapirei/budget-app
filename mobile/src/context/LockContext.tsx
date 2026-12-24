@@ -8,6 +8,8 @@ interface LockContextType {
   isLocked: boolean;
   setAppLockEnabled: (enabled: boolean) => Promise<boolean>;
   unlock: () => Promise<boolean>;
+  /** Run a system prompt (e.g. a permission request) without it locking the app. */
+  withoutLocking: <T>(task: () => Promise<T>) => Promise<T>;
 }
 
 const LockContext = createContext<LockContextType | undefined>(undefined);
@@ -81,6 +83,15 @@ export function LockProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const withoutLocking = async <T,>(task: () => Promise<T>): Promise<T> => {
+    isAuthenticating.current = true;
+    try {
+      return await task();
+    } finally {
+      setTimeout(() => { isAuthenticating.current = false; }, 500);
+    }
+  };
+
   const setAppLockEnabled = async (enabled: boolean): Promise<boolean> => {
     if (enabled) {
       // Before enabling, force them to authenticate successfully
@@ -116,7 +127,7 @@ export function LockProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <LockContext.Provider value={{ isAppLockEnabled, isLocked, setAppLockEnabled, unlock }}>
+    <LockContext.Provider value={{ isAppLockEnabled, isLocked, setAppLockEnabled, unlock, withoutLocking }}>
       {children}
     </LockContext.Provider>
   );

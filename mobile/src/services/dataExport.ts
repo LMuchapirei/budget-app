@@ -45,6 +45,8 @@ export async function exportBackupJson(): Promise<ExportResult> {
     goals,
     scheduledOccurrenceRecords,
     paymentEvidence,
+    sharedBudgets,
+    shareProfile,
     onboardedAt,
     themePreferences,
   ] = await Promise.all([
@@ -59,6 +61,8 @@ export async function exportBackupJson(): Promise<ExportResult> {
     storage.getGoals(),
     storage.getScheduledOccurrenceRecords(),
     storage.getPaymentEvidence(),
+    storage.getSharedBudgets(),
+    storage.getShareProfile(),
     storage.getOnboardedAt(),
     storage.getThemePreferences(),
   ]);
@@ -79,6 +83,8 @@ export async function exportBackupJson(): Promise<ExportResult> {
       goals,
       scheduledOccurrenceRecords,
       paymentEvidence,
+      sharedBudgets,
+      shareProfile,
       onboardedAt,
       themePreferences,
     },
@@ -112,7 +118,7 @@ export async function exportTransactionsCsv(): Promise<ExportResult> {
   ]);
 
   const ledgerById = new Map(ledgers.map((l) => [l.id, l]));
-  const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
+  const categoryNameById = new Map(categories.map((c) => [c.id, c.title]));
 
   const headers = [
     'date',

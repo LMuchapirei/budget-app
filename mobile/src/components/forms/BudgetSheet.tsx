@@ -12,11 +12,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Trash2, X } from 'lucide-react-native';
+import { QrCode, Trash2, X } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { ALL_LEDGER_ID, useBudget } from '../../context/BudgetContext';
 import type { Budget, Category } from '../../types';
 import { fonts, CATEGORIES, colorFor } from '../../theme';
+import { currencyOptionFromCode } from '../../utils/currency';
 
 interface BudgetSheetProps {
   visible: boolean;
@@ -24,6 +25,7 @@ interface BudgetSheetProps {
   budget?: Budget | null;
   defaultCategory?: Category | null;
   onClose: () => void;
+  onShare?: (budget: Budget) => void;
 }
 
 export function BudgetSheet({
@@ -32,6 +34,7 @@ export function BudgetSheet({
   budget,
   defaultCategory,
   onClose,
+  onShare,
 }: BudgetSheetProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -44,9 +47,15 @@ export function BudgetSheet({
     activeLedgers,
     activeLedgerId,
     reportingCurrency,
+    sharedForBudget,
+    shareProfile,
   } = useBudget();
 
   const isEditing = mode === 'edit' && Boolean(budget);
+  const shared = isEditing && budget ? sharedForBudget(budget.id) : undefined;
+  const capLocked = Boolean(shared && shared.ownerId !== shareProfile?.id);
+  // A shared cap stays in the currency it was shared in.
+  const capCurrency = shared ? currencyOptionFromCode(shared.currencyCode) : reportingCurrency;
 
   const expenseCategories = useMemo<Category[]>(() => {
     const customExpense = customCategories.filter((c) => c.type === 'expense').map((c) => c.title);
@@ -95,14 +104,14 @@ export function BudgetSheet({
     );
   }, [budgets, budget?.id, category, ledgerScope]);
 
-  const handleSave = () => {
-    if (!canSave) return;
+  const save = () => {
+    if (!canSave) return false;
     if (duplicateExisting) {
       Alert.alert(
         'Budget already exists',
         `${category} already has a budget for this scope. Edit the existing one instead.`,
       );
-      return;
+      return false;
     }
     const payload = {
       category,
@@ -118,13 +127,20 @@ export function BudgetSheet({
       addBudget(payload);
     }
     onClose();
+    return true;
+  };
+
+  const handleShare = () => {
+    if (budget && save()) onShare?.(budget);
   };
 
   const handleDelete = () => {
     if (!budget) return;
     Alert.alert(
       'Delete budget?',
-      `Remove the ${budget.category} budget? Spending history is unaffected.`,
+      `Remove the ${budget.category} budget? Spending history is unaffected.${
+        shared ? ' You also leave the shared budget. Copies on other phones stay there.' : ''
+      }`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -195,18 +211,26 @@ export function BudgetSheet({
             </View>
 
             <View style={{ gap: 6 }}>
-              <Text style={styles.fieldLabel}>Monthly cap ({reportingCurrency.code})</Text>
+              <Text style={styles.fieldLabel}>Monthly cap ({capCurrency.code})</Text>
               <View style={styles.amountRow}>
-                <Text style={styles.amountSign}>{reportingCurrency.symbol}</Text>
+                <Text style={styles.amountSign}>{capCurrency.symbol}</Text>
                 <TextInput
                   value={amount}
                   onChangeText={setAmount}
                   placeholder="0.00"
                   placeholderTextColor={colors.stone400}
                   keyboardType="decimal-pad"
-                  style={styles.amountInput}
+                  editable={!capLocked}
+                  style={[styles.amountInput, capLocked && { color: colors.stone500 }]}
                 />
               </View>
+              {shared ? (
+                <Text style={styles.helperCopy}>
+                  {capLocked
+                    ? 'Only the owner of this shared budget can change the cap.'
+                    : 'Other members get the new cap the next time they scan your code.'}
+                </Text>
+              ) : null}
             </View>
 
             <View style={{ gap: 6 }}>
@@ -262,20 +286,22 @@ export function BudgetSheet({
               </View>
             </View>
 
-            <View style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Carry-over</Text>
-                <Text style={styles.helperCopy}>
-                  Roll unspent amount into next month.
-                </Text>
+            {!shared ? (
+              <View style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>Carry-over</Text>
+                  <Text style={styles.helperCopy}>
+                    Roll unspent amount into next month.
+                  </Text>
+                </View>
+                <Switch
+                  value={carryOver}
+                  onValueChange={setCarryOver}
+                  trackColor={{ true: colors.rust, false: colors.chip }}
+                  thumbColor={colors.cream}
+                />
               </View>
-              <Switch
-                value={carryOver}
-                onValueChange={setCarryOver}
-                trackColor={{ true: colors.rust, false: colors.chip }}
-                thumbColor={colors.cream}
-              />
-            </View>
+            ) : null}
 
             <View style={{ gap: 6 }}>
               <Text style={styles.fieldLabel}>Notes</Text>
@@ -288,6 +314,20 @@ export function BudgetSheet({
               />
             </View>
 
+            {isEditing && !shared && onShare ? (
+              <Pressable
+                onPress={handleShare}
+                disabled={!canSave}
+                style={styles.deleteRow}
+                accessibilityRole="button"
+              >
+                <QrCode size={16} color={colors.rust} />
+                <Text style={[styles.deleteLabel, { color: colors.ink }]}>
+                  Share this budget
+                </Text>
+              </Pressable>
+            ) : null}
+
             {isEditing ? (
               <Pressable onPress={handleDelete} style={styles.deleteRow}>
                 <Trash2 size={16} color={colors.clay} />
@@ -297,7 +337,7 @@ export function BudgetSheet({
           </ScrollView>
 
           <Pressable
-            onPress={handleSave}
+            onPress={save}
             disabled={!canSave}
             style={[styles.submit, !canSave && { opacity: 0.4 }]}
           >

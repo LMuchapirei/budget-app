@@ -15,6 +15,7 @@ import {
   Flag,
   Pencil,
   Plus,
+  QrCode,
   Target,
   X,
 } from 'lucide-react-native';
@@ -26,6 +27,7 @@ import { Section, Empty, Legend } from '../components/ui/Layout';
 import { TxRow } from '../components/ui/TxRow';
 import { LedgerSheet } from '../components/forms/LedgerSheet';
 import { BudgetSheet } from '../components/forms/BudgetSheet';
+import { SharedBudgetSheet } from '../components/forms/SharedBudgetSheet';
 import { GoalSheet } from '../components/forms/GoalSheet';
 import type {
   Budget,
@@ -44,6 +46,9 @@ type EntryTab = 'all' | TxType | 'transfer';
 interface DashboardScreenProps {
   onEditTransaction: (t: Transaction) => void;
 }
+
+// iOS drops a modal that is presented while another is still sliding away.
+const MODAL_SWAP_MS = 400;
 
 const MS_PER_DAY = 86400000;
 
@@ -97,6 +102,7 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
     stats,
     customCategories,
     budgetProgress,
+    sharedForBudget,
     goalProgress,
     markGoalComplete,
     dateFilter,
@@ -123,6 +129,7 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
   const [budgetSheet, setBudgetSheet] = useState<
     { mode: 'add' } | { mode: 'edit'; budget: Budget } | null
   >(null);
+  const [sharedSheet, setSharedSheet] = useState<{ budgetId: string | null } | null>(null);
   const [goalSheet, setGoalSheet] = useState<
     { mode: 'add' } | { mode: 'edit'; goal: Goal } | null
   >(null);
@@ -578,8 +585,11 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
                 key={progress.budget.id}
                 progress={progress}
                 ledgers={ledgers}
+                memberCount={sharedForBudget(progress.budget.id)?.members.length}
                 onPress={() =>
-                  setBudgetSheet({ mode: 'edit', budget: progress.budget })
+                  sharedForBudget(progress.budget.id)
+                    ? setSharedSheet({ budgetId: progress.budget.id })
+                    : setBudgetSheet({ mode: 'edit', budget: progress.budget })
                 }
                 formatMoney={formatReportingMoney}
                 customCategories={customCategories}
@@ -594,6 +604,14 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
             </Pressable>
           </View>
         )}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setSharedSheet({ budgetId: null })}
+          style={[styles.budgetAddRow, { marginTop: 10 }]}
+        >
+          <QrCode size={14} color={colors.rust} />
+          <Text style={styles.budgetAddLabel}>Scan a shared budget</Text>
+        </Pressable>
       </Section>
 
       <Section
@@ -715,6 +733,19 @@ export function DashboardScreen({ onEditTransaction }: DashboardScreenProps) {
         mode={budgetSheet?.mode ?? 'add'}
         budget={budgetSheet?.mode === 'edit' ? budgetSheet.budget : null}
         onClose={() => setBudgetSheet(null)}
+        onShare={(budget) =>
+          setTimeout(() => setSharedSheet({ budgetId: budget.id }), MODAL_SWAP_MS)
+        }
+      />
+
+      <SharedBudgetSheet
+        visible={sharedSheet !== null}
+        budgetId={sharedSheet?.budgetId ?? null}
+        onClose={() => setSharedSheet(null)}
+        onEditBudget={(budget) => {
+          setSharedSheet(null);
+          setTimeout(() => setBudgetSheet({ mode: 'edit', budget }), MODAL_SWAP_MS);
+        }}
       />
 
       <GoalSheet
@@ -810,12 +841,15 @@ function ArchivedLedgersSheet({
 function BudgetProgressCard({
   progress,
   ledgers,
+  memberCount,
   onPress,
   formatMoney,
   customCategories,
 }: {
   progress: BudgetProgress;
   ledgers: LedgerAccount[];
+  /** Set when the budget is shared. */
+  memberCount?: number;
   onPress: () => void;
   formatMoney: (n: number) => string;
   customCategories: { title: string; color: string }[];
@@ -845,6 +879,11 @@ function BudgetProgressCard({
           {ledger ? (
             <View style={[styles.budgetLedgerPill, { borderColor: ledger.color || colors.borderSoft }]}>
               <Text style={styles.budgetLedgerPillLabel}>{ledger.name}</Text>
+            </View>
+          ) : null}
+          {memberCount ? (
+            <View style={[styles.budgetLedgerPill, { borderColor: colors.rust }]}>
+              <Text style={styles.budgetLedgerPillLabel}>Shared · {memberCount}</Text>
             </View>
           ) : null}
         </View>

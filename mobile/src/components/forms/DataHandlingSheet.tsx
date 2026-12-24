@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Globe,
   Image as ImageIcon,
+  QrCode,
   ShieldCheck,
   Smartphone,
   WifiOff,
@@ -39,6 +40,11 @@ const SECTIONS: DataSection[] = [
     Icon: Smartphone,
     title: 'Stored on this device',
     body: 'Every transaction, account, budget, goal, and bill lives in your phone\'s local storage. Nothing is uploaded to a server.',
+  },
+  {
+    Icon: QrCode,
+    title: 'Shared budgets',
+    body: 'Budgets are shared only when you show a QR code. It holds your chosen name, the budget name and cap, members\' names, and the dates and amounts of matching expenses. Descriptions are included only if you turn them on. Anyone who scans the code keeps a copy on their phone.',
   },
   {
     Icon: ImageIcon,

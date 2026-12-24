@@ -20,6 +20,7 @@ This document is the living test script for feature work in the mobile budget ap
 | Bills & subscriptions tracker | In progress | Bills tab, confirmations, skips, local reminders | Wave 2 #3 |
 | Recurring engine controls | In progress | Confirm inbox, skip, postpone, pause/resume, auto-post | Wave 2 #4 |
 | Bill payment evidence | In progress | Receipt photo, pasted alert, reference proof | Bills proof layer |
+| Shared budgets | In progress | Share, join, two-way sync, remove, leave | Offline, needs two phones |
 
 ## Account Transfers
 
@@ -634,6 +635,52 @@ Recurring schedules no longer silently materialize every past-due occurrence. Th
 - Income schedules default to auto-post.
 - Users can override the auto-post mode per schedule.
 - Source schedule pause/resume lives in the transaction edit sheet.
+
+## Shared Budgets
+
+### What This Feature Does
+
+Two or more people track one monthly budget. Each phone shows a QR code that the others scan. There is no server, so people sync when they are together. Peers' spending counts toward the shared budget only, never toward account balances or reports of your own spending.
+
+Setup: two phones, A and B, on a build that includes the camera module. Try one iPhone and one Android phone.
+
+### Test Case 1: Share And Join
+
+1. On A, create a `Food` budget and a few `Food` expenses. Open it and tap `Share this budget`.
+2. Enter a name and tap `Show QR code`.
+3. On B, tap `Scan a shared budget` in the Budgets section and scan A's screen.
+4. Check the preview, enter a name, and tap `Join budget`.
+5. On A, tap `Now scan their code` and scan B's screen.
+
+Expected: both cards show `Shared · 2` and the same total. Account balances are unchanged.
+
+### Test Case 2: Changes And Deletions
+
+1. On B, edit one `Food` expense and delete another.
+2. Sync both ways.
+
+Expected: A shows B's corrected total. Scanning the same code again reports nothing new.
+
+### Test Case 3: Many Codes
+
+1. On A, turn on `Share descriptions` and have 100 or more `Food` expenses this month.
+2. Show the code and scan it from B.
+
+Expected: the code changes by itself, B shows progress, and the scan finishes. Record how long it takes.
+
+### Test Case 4: Owner Controls
+
+1. On A, change the cap, then sync. B shows the new cap and cannot edit it.
+2. On A, open B's row and remove B. Have B scan A's code.
+
+Expected: B is told they were removed and keeps a personal budget. Rejoining fails until A taps `Allow back` and shows a fresh code.
+
+### Test Case 5: Camera And App Lock
+
+1. With app lock on and the camera never allowed, tap `Scan a shared budget`.
+2. Allow the camera. Repeat on a fresh install, but deny it.
+
+Expected: allowing does not lock the app. Denying explains why the camera is needed and offers a way to allow it.
 
 ## Upcoming Feature Test Sections
 

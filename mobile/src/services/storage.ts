@@ -11,6 +11,8 @@ import type {
   BillOccurrenceRecord,
   ScheduledOccurrenceRecord,
   PaymentEvidence,
+  SharedBudget,
+  ShareProfile,
 } from '../types';
 
 export interface ThemePreferencesPayload {
@@ -67,6 +69,12 @@ export interface DataService {
   getPaymentEvidence(): Promise<PaymentEvidence[]>;
   savePaymentEvidence(evidence: PaymentEvidence[]): Promise<void>;
 
+  getSharedBudgets(): Promise<SharedBudget[]>;
+  saveSharedBudgets(shared: SharedBudget[]): Promise<void>;
+
+  getShareProfile(): Promise<ShareProfile | null>;
+  saveShareProfile(profile: ShareProfile): Promise<void>;
+
   getAppLock(): Promise<boolean>;
   setAppLock(enabled: boolean): Promise<void>;
 
@@ -92,6 +100,8 @@ class LocalDataService implements DataService {
   private readonly BILL_OCCURRENCES_KEY = 'budget:bill-occurrences:v1';
   private readonly SCHEDULED_OCCURRENCES_KEY = 'budget:scheduled-occurrences:v2';
   private readonly PAYMENT_EVIDENCE_KEY = 'budget:payment-evidence:v1';
+  private readonly SHARED_BUDGETS_KEY = 'budget:shared-budgets:v1';
+  private readonly SHARE_PROFILE_KEY = 'budget:share-profile:v1';
   private readonly APPLOCK_KEY = 'budget:applock:v1';
   private readonly ONBOARDED_KEY = 'budget:onboarded:v1';
 
@@ -291,6 +301,34 @@ class LocalDataService implements DataService {
     await AsyncStorage.setItem(this.PAYMENT_EVIDENCE_KEY, JSON.stringify(evidence));
   }
 
+  async getSharedBudgets(): Promise<SharedBudget[]> {
+    const raw = await AsyncStorage.getItem(this.SHARED_BUDGETS_KEY);
+    if (!raw) return [];
+    try {
+      return JSON.parse(raw) as SharedBudget[];
+    } catch {
+      return [];
+    }
+  }
+
+  async saveSharedBudgets(shared: SharedBudget[]): Promise<void> {
+    await AsyncStorage.setItem(this.SHARED_BUDGETS_KEY, JSON.stringify(shared));
+  }
+
+  async getShareProfile(): Promise<ShareProfile | null> {
+    const raw = await AsyncStorage.getItem(this.SHARE_PROFILE_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as ShareProfile;
+    } catch {
+      return null;
+    }
+  }
+
+  async saveShareProfile(profile: ShareProfile): Promise<void> {
+    await AsyncStorage.setItem(this.SHARE_PROFILE_KEY, JSON.stringify(profile));
+  }
+
   async getAppLock(): Promise<boolean> {
     const val = await AsyncStorage.getItem(this.APPLOCK_KEY);
     return val === 'true';
@@ -327,6 +365,8 @@ class LocalDataService implements DataService {
       this.BILL_OCCURRENCES_KEY,
       this.SCHEDULED_OCCURRENCES_KEY,
       this.PAYMENT_EVIDENCE_KEY,
+      this.SHARED_BUDGETS_KEY,
+      this.SHARE_PROFILE_KEY,
     ]);
   }
 }
