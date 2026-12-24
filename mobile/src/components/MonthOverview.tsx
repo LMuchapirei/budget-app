@@ -15,7 +15,7 @@ const shortDate = (iso: string) =>
   parseISODate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 /** The chosen period in numbers, against the one before, and how fast money went. */
-export function MonthOverview() {
+export function MonthOverview({ showAllTime }: { showAllTime?: boolean }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
@@ -110,9 +110,11 @@ export function MonthOverview() {
           prevSavingsRatePct={summaryDeltas.prevSavings}
           formatMoney={formatActiveMoney}
         />
+        {showAllTime ? (
         <Text style={styles.allTime}>
           All time: {formatActiveMoney(allTime.income)} in, {formatActiveMoney(allTime.expenses)} out
         </Text>
+        ) : null}
       </View>
 
       <Section title="Spending pace" subtitle="Tap the graph">

@@ -1,27 +1,34 @@
 import React, { useMemo } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Search } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { ViewTab } from '../types';
 import { fonts } from '../theme';
+import { ClassicHeader } from './classic/ClassicHeader';
 import { NAV_TABS, tabFor } from './navTabs';
+import { TopTabs } from './TopTabs';
 
-interface HeaderProps {
+export interface HeaderProps {
   view: ViewTab;
   setView: (v: ViewTab) => void;
   onOpenSearch?: () => void;
 }
 
-export function Header({ view, setView, onOpenSearch }: HeaderProps) {
-  const { colors, navStyle } = useTheme();
+export function Header(props: HeaderProps) {
+  const { look } = useTheme();
+  return look === 'classic' ? <ClassicHeader {...props} /> : <ModernHeader {...props} />;
+}
+
+function ModernHeader({ view, setView, onOpenSearch }: HeaderProps) {
+  const { colors, look, navStyle } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const current = tabFor(view);
+  const current = tabFor(view, look);
 
   return (
     <View style={styles.header}>
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={styles.title}>
-          {NAV_TABS.find((tab) => tab.id === current)?.label}
+          {NAV_TABS[look].find((tab) => tab.id === current)?.label}
         </Text>
         {onOpenSearch ? (
           <Pressable
@@ -35,31 +42,7 @@ export function Header({ view, setView, onOpenSearch }: HeaderProps) {
         ) : null}
       </View>
 
-      {navStyle === 'top' && (
-        <View style={styles.tabsWrapper}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 16 }}>
-            <View style={styles.tabs}>
-              {NAV_TABS.map(({ id, label, Icon }) => {
-                const active = current === id;
-                return (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setView(id)}
-                    style={[styles.tab, active && styles.tabActive]}
-                  >
-                    <Icon size={14} color={active ? colors.paper : colors.inkSoft} />
-                    <Text style={[styles.tabLabel, active && { color: colors.paper }]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
-        </View>
-      )}
+      {navStyle === 'top' && <TopTabs view={view} setView={setView} />}
     </View>
   );
 }
@@ -78,31 +61,5 @@ const createStyles = (colors: any) =>
       backgroundColor: colors.cream,
       borderWidth: 1,
       borderColor: colors.borderSoft,
-    },
-    tabsWrapper: {
-      marginHorizontal: -24,
-      paddingHorizontal: 24,
-    },
-    tabs: {
-      flexDirection: 'row',
-      gap: 4,
-      padding: 4,
-      backgroundColor: colors.chip,
-      borderRadius: 999,
-      alignSelf: 'flex-start',
-    },
-    tab: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 10,
-      minHeight: 44,
-      borderRadius: 999,
-    },
-    tabActive: { backgroundColor: colors.ink },
-    tabLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 13,
-      color: colors.inkSoft,
     },
   });

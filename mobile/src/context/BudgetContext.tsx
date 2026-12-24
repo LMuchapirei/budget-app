@@ -177,6 +177,7 @@ interface BudgetContextValue {
   removePaymentEvidence: (id: string) => void;
   scheduledNotificationStatus: BillNotificationStatus;
   confirmOccurrence: (id: string, override?: ConfirmOccurrenceOverride) => void;
+  undoConfirmOccurrence: (id: string) => void;
   skipOccurrence: (id: string) => void;
   postponeOccurrence: (id: string, newDate: string) => void;
   clearOccurrenceStatus: (id: string) => void;
@@ -1621,7 +1622,8 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
             recurring: false,
             recurringSchedule: undefined,
             generatedFromRecurringId: source.id,
-            generatedOccurrenceDate: effectiveDueDate,
+            // The date it was due, not paid, so it settles the right one.
+            generatedOccurrenceDate: originalDueDate,
           };
 
       persistTransactions(
@@ -1739,6 +1741,26 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       persistScheduledOccurrenceRecords(scheduledOccurrenceRecords.filter((record) => record.id !== id));
     },
     [persistScheduledOccurrenceRecords, scheduledOccurrenceRecords],
+  );
+
+  /** Takes back a payment marked by mistake: the bill is open again and its entry is gone. */
+  const undoConfirmOccurrence = useCallback(
+    (id: string) => {
+      const record = scheduledOccurrenceRecords.find((item) => item.id === id);
+      const entryId = record?.confirmedTransactionId;
+      if (entryId && entryId === record.sourceTransactionId) {
+        // The first payment is the saved schedule itself, so it stays and goes back to its own date.
+        persistTransactions(
+          transactions.map((transaction) =>
+            transaction.id === entryId ? { ...transaction, date: record.originalDueDate } : transaction,
+          ),
+        );
+      } else if (entryId) {
+        persistTransactions(transactions.filter((transaction) => transaction.id !== entryId));
+      }
+      clearOccurrenceStatus(id);
+    },
+    [clearOccurrenceStatus, persistTransactions, scheduledOccurrenceRecords, transactions],
   );
 
   const pauseSchedule = useCallback(
@@ -2013,6 +2035,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         removePaymentEvidence,
         scheduledNotificationStatus,
         confirmOccurrence,
+        undoConfirmOccurrence,
         skipOccurrence,
         postponeOccurrence,
         clearOccurrenceStatus,

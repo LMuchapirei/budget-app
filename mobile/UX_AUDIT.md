@@ -7,11 +7,11 @@ year of demo data at 390 x 844 in light mode.
 preview. The rest is expert judgement. Nobody has been watched using the app,
 and nothing here was checked on a phone. Test the top fixes with 3 to 5 people.
 
-**Progress:** 1, 2, 5 and the four-tab part of 6 are built, along with category
-icons and the add button in the bar. Nothing was removed: the month comparison,
-spending graph and all-time totals moved to Reports, and Projections is now
-*Looking ahead* in Reports. Bills (3), quick add (9), the intro (8) and Settings
-(7) are still to do.
+**Progress:** 1, 2, 3, 5 and 6 are built, along with category icons and the add
+button in the bar. Nothing was removed: the month comparison, spending graph and
+all-time totals moved to Reports, and Projections is now *Looking ahead* there.
+The earlier layout is still available: *Settings, Look, Classic*. Quick add (9),
+the intro (8) and Settings (7) are still to do.
 
 ## In short
 

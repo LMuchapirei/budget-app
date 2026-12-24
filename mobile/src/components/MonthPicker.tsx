@@ -18,7 +18,7 @@ function isoDate(d: Date) {
 }
 
 /** Steps through months. Tapping the name opens every other choice of dates. */
-export function MonthPicker() {
+export function MonthPicker({ compact }: { compact?: boolean }) {
   const { colors } = useTheme();
   const { dateFilter, setDateFilter } = useBudget();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -64,31 +64,33 @@ export function MonthPicker() {
 
   return (
     <>
-      <View style={styles.dateRow}>
+      <View style={[styles.dateRow, compact && styles.compactRow]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Previous month"
           onPress={goToPrevMonth}
-          style={styles.dateArrow}
+          hitSlop={compact ? 10 : undefined}
+          style={[styles.dateArrow, compact && styles.compactArrow]}
         >
-          <ChevronLeft size={18} color={colors.stone500} />
+          <ChevronLeft size={compact ? 14 : 18} color={colors.stone500} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Dates: ${dateLabel}. Change`}
           onPress={() => setShowDatePicker(true)}
-          style={styles.dateLabelWrap}
+          style={[styles.dateLabelWrap, compact && styles.compactLabelWrap]}
         >
-          <Text style={styles.dateLabel}>{dateLabel}</Text>
+          <Text style={[styles.dateLabel, compact && styles.compactLabel]}>{dateLabel}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Next month"
           onPress={goToNextMonth}
-          style={[styles.dateArrow, isCurrentMonth && { opacity: 0.25 }]}
+          hitSlop={compact ? 10 : undefined}
+          style={[styles.dateArrow, compact && styles.compactArrow, isCurrentMonth && { opacity: 0.25 }]}
           disabled={isCurrentMonth}
         >
-          <ChevronRight size={18} color={colors.stone500} />
+          <ChevronRight size={compact ? 14 : 18} color={colors.stone500} />
         </Pressable>
       </View>
       <DateRangeSheet
@@ -119,5 +121,24 @@ const createStyles = (colors: any) =>
       fontSize: 15,
       color: colors.ink,
       textAlign: 'center',
+    },
+    compactRow: {
+      alignSelf: 'flex-start',
+      gap: 2,
+      backgroundColor: colors.chip,
+      borderRadius: 999,
+      borderWidth: 0,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      marginTop: -4,
+    },
+    compactArrow: { width: 'auto', height: 'auto', padding: 3 },
+    compactLabelWrap: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 'auto', paddingHorizontal: 6, paddingVertical: 1 },
+    compactLabel: {
+      fontFamily: fonts.bodyMedium,
+      fontSize: 11,
+      letterSpacing: 0.8,
+      minWidth: 72,
+      color: colors.stone500,
     },
   });

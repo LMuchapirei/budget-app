@@ -14,16 +14,17 @@ export function Section({
   action?: { label: string; onPress: () => void };
   children: React.ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
+  const classic = look === 'classic';
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View>
-      <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>
+      <View style={[styles.sectionHead, classic && styles.classicHead]}>
+        <Text style={[styles.sectionTitle, classic && styles.classicTitle]}>
           {title}
         </Text>
-        {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={[styles.sectionSubtitle, classic && styles.classicSubtitle]}>{subtitle}</Text> : null}
         {action ? (
           <Pressable accessibilityRole="button" onPress={action.onPress} style={styles.sectionAction}>
             <Text style={styles.sectionActionLabel}>{action.label}</Text>
@@ -86,6 +87,9 @@ const createStyles = (colors: any) =>
       fontSize: 13,
       color: colors.stone500,
     },
+    classicHead: { alignItems: 'flex-end', minHeight: 0, marginBottom: 14 },
+    classicTitle: { fontFamily: fonts.displayLight, fontSize: 24 },
+    classicSubtitle: { fontSize: 10, letterSpacing: 1.6, textTransform: 'uppercase' },
     sectionAction: { minHeight: 44, justifyContent: 'center', paddingLeft: 16 },
     sectionActionLabel: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.rust },
     empty: {

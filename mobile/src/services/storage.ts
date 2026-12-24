@@ -19,12 +19,16 @@ import type { BackupData } from './backup/format';
 
 export type NavStyle = 'top' | 'bottom';
 
+/** How screens are laid out. Both looks show the same data and offer the same actions. */
+export type Look = 'modern' | 'classic';
+
 export interface ThemePreferencesPayload {
   preset: string;
   mode: 'system' | 'light' | 'dark';
   accent: string | null;
   fontPair?: string;
   navStyle?: NavStyle;
+  look?: Look;
 }
 
 export interface DataService {

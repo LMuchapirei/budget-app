@@ -704,6 +704,21 @@ Expected: both phones show the same total. With app lock on, the update appears 
 3. On `Reports`, under `Looking ahead`, check that the graph starts at your real total balance.
 4. Check that entries dated the 1st and the last day of a month land in the right month.
 
+## Look
+
+Steps elsewhere in this script use the Modern look unless they say otherwise.
+
+1. In `Settings`, under `Look`, choose `Classic`. The app name, month and tagline return to the top, with five tabs.
+2. Close and reopen the app. It is still Classic, with the same entries and totals.
+3. Switch back to `Modern`. Try both looks with the bottom bar on and off, and in dark mode.
+
+## Bills
+
+1. Tap the circle beside a bill. It moves to `Paid and received`, an entry dated today is added, and `Undo` takes both back.
+2. Tap the bill itself for a different amount or date, postponing, skipping and proof of payment.
+3. Open `Paid and received`, tap a bill and choose `Not paid after all`. Its entry is removed.
+4. Income set to auto-post has no circle and says `Adds itself`.
+
 ## Home
 
 1. `Left to spend` shows money received this month, plus income still expected, less spending, unpaid bills and money moved to savings. Tap it to see each part.

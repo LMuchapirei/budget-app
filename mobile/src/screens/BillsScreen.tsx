@@ -1,324 +1,293 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import {
-  Bell,
-  CalendarDays,
-  CheckCircle2,
-  ChevronRight,
-  Clock,
-  Eye,
-  Paperclip,
-  RotateCcw,
-  ShieldCheck,
-  SkipForward,
-  XCircle,
-} from 'lucide-react-native';
-import { useTheme } from '../context/ThemeContext';
-import { useBudget } from '../context/BudgetContext';
-import type {
-  ConfirmOccurrenceOverride,
-  PaymentEvidence,
-  PaymentEvidenceDraft,
-  ScheduledOccurrence,
-} from '../types';
-import { Empty, Section } from '../components/ui/Layout';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Bell, ChevronDown, ChevronUp, Paperclip } from 'lucide-react-native';
+import { BillSheet, type BillAction } from '../components/BillSheet';
+import { CategoryBadge } from '../components/CategoryBadge';
 import { ConfirmOccurrenceSheet } from '../components/forms/ConfirmOccurrenceSheet';
 import { DatePickerSheet } from '../components/forms/DatePickerSheet';
 import { PaymentEvidenceSheet } from '../components/forms/PaymentEvidenceSheet';
+import { Empty } from '../components/ui/Layout';
+import type { BillNotice } from '../components/BillToast';
+import { useBudget } from '../context/BudgetContext';
+import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
-import { formatDisplayDate, getFrequencyLabel } from '../utils/recurring';
-import { evidenceConfidenceLabel } from '../utils/paymentEvidence';
+import type { ConfirmOccurrenceOverride, ScheduledOccurrence } from '../types';
+import { groupBills } from '../utils/billGroups';
+import { dueLabel } from '../utils/leftToSpend';
+import { formatISODate, normalizeRecurringSchedule, parseISODate } from '../utils/recurring';
 
-type OccurrenceTab = 'due' | 'upcoming' | 'confirmed' | 'skipped' | 'postponed';
+/** iOS drops a sheet opened while another is still closing. */
+const SHEET_SWAP_MS = 400;
+const FEW = 3;
 
-function todayISO() {
-  const now = new Date();
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, '0'),
-    String(now.getDate()).padStart(2, '0'),
-  ].join('-');
-}
+const shortDay = (iso: string) =>
+  parseISODate(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 
-function statusLabel(occurrence: ScheduledOccurrence) {
-  if (occurrence.status === 'confirmed') return 'Confirmed';
-  if (occurrence.status === 'skipped') return 'Skipped';
-  if (occurrence.status === 'postponed') return 'Postponed';
-  if (occurrence.status === 'due-now') return 'Missed';
-  if (occurrence.status === 'due-today') return 'Due today';
-  if (occurrence.daysUntilDue === 1) return 'Tomorrow';
-  if (occurrence.daysUntilDue > 1) return `In ${occurrence.daysUntilDue} days`;
-  return 'Pending';
-}
-
-function statusAccent(occurrence: ScheduledOccurrence, colors: any) {
-  if (occurrence.status === 'confirmed') return colors.moss;
-  if (occurrence.status === 'skipped') return colors.stone500;
-  if (occurrence.status === 'postponed') return colors.rust;
-  if (occurrence.status === 'due-now') return colors.clay;
-  if (occurrence.status === 'due-today') return colors.rust;
-  return colors.stone500;
-}
-
-function formatDay(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { day: '2-digit' });
-}
-
-function formatMonth(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short' });
-}
-
-export function BillsScreen() {
+export function BillsScreen({ onNotice }: { onNotice: (notice: BillNotice) => void }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
-    scheduledOccurrences,
-    scheduledNotificationStatus,
-    confirmOccurrence,
-    skipOccurrence,
-    postponeOccurrence,
-    clearOccurrenceStatus,
-    evidenceForOccurrence,
     addPaymentEvidence,
+    clearOccurrenceStatus,
+    confirmOccurrence,
+    convertAmountToReporting,
+    customCategories,
+    evidenceForOccurrence,
+    formatMoneyForLedger,
+    formatReportingMoney,
+    postponeOccurrence,
     removePaymentEvidence,
     requestScheduledNotificationPermission,
+    scheduledNotificationStatus,
+    scheduledOccurrences,
+    skipOccurrence,
     syncScheduledNotifications,
-    reportingCurrency,
-    formatReportingMoney,
-    convertAmountToReporting,
+    undoConfirmOccurrence,
   } = useBudget();
-  const [tab, setTab] = useState<OccurrenceTab>('due');
-  const [syncing, setSyncing] = useState(false);
-  const [syncNote, setSyncNote] = useState('');
+
+  const [selected, setSelected] = useState<ScheduledOccurrence | null>(null);
   const [confirming, setConfirming] = useState<ScheduledOccurrence | null>(null);
   const [postponing, setPostponing] = useState<ScheduledOccurrence | null>(null);
   const [proofing, setProofing] = useState<ScheduledOccurrence | null>(null);
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState('');
 
-  const dueOccurrences = useMemo(
-    () =>
-      scheduledOccurrences.filter(
-        (occurrence) =>
-          occurrence.status === 'due-now' ||
-          occurrence.status === 'due-today' ||
-          (occurrence.recordStatus !== 'confirmed' &&
-            occurrence.recordStatus !== 'skipped' &&
-            occurrence.daysUntilDue >= 0 &&
-            occurrence.daysUntilDue <= 7),
-      ),
-    [scheduledOccurrences],
-  );
+  const today = formatISODate(new Date());
+  const bills = useMemo(() => groupBills(scheduledOccurrences, today), [scheduledOccurrences, today]);
+  const total = (list: ScheduledOccurrence[]) =>
+    list.reduce((sum, o) => sum + convertAmountToReporting(o.amount, o.currencyCode).amount, 0);
+  const paid = total(bills.month.paid);
+  const toPay = total(bills.month.toPay);
+  const all = paid + toPay;
 
-  const upcomingOccurrences = useMemo(
-    () =>
-      scheduledOccurrences.filter(
-        (occurrence) =>
-          occurrence.status === 'upcoming' && occurrence.daysUntilDue > 7,
-      ),
-    [scheduledOccurrences],
-  );
+  const money = (o: ScheduledOccurrence) => formatMoneyForLedger(o.amount, o.source.ledgerId);
+  const settle = (o: ScheduledOccurrence, override?: ConfirmOccurrenceOverride) => {
+    // Marked today means paid today, unless the longer form says otherwise.
+    confirmOccurrence(o.id, override ?? { date: today });
+    onNotice({
+      occurrenceId: o.id,
+      action: 'settled',
+      title: `${o.source.description} ${o.type === 'income' ? 'received' : 'paid'}`,
+      meta: formatMoneyForLedger(override?.amount ?? o.amount, override?.ledgerId ?? o.source.ledgerId),
+    });
+  };
 
-  const visibleOccurrences = useMemo(() => {
-    if (tab === 'due') return dueOccurrences;
-    if (tab === 'upcoming') return upcomingOccurrences;
-    return scheduledOccurrences.filter((occurrence) => occurrence.recordStatus === tab);
-  }, [dueOccurrences, scheduledOccurrences, tab, upcomingOccurrences]);
+  const act = (action: BillAction) => {
+    const o = selected;
+    if (!o) return;
+    setSelected(null);
+    const later = (open: () => void) => setTimeout(open, SHEET_SWAP_MS);
+    if (action === 'settle') settle(o);
+    if (action === 'settleWithDetails') later(() => setConfirming(o));
+    if (action === 'postpone') later(() => setPostponing(o));
+    if (action === 'proof') later(() => setProofing(o));
+    if (action === 'reopen') {
+      if (o.recordStatus === 'confirmed') undoConfirmOccurrence(o.id);
+      else clearOccurrenceStatus(o.id);
+    }
+    if (action === 'skip') {
+      skipOccurrence(o.id);
+      onNotice({ occurrenceId: o.id, action: 'skipped', title: `${o.source.description} skipped`, meta: 'Nothing was recorded' });
+    }
+  };
 
-  const dueSoonTotal = dueOccurrences.reduce((sum, occurrence) => {
-    const amount = convertAmountToReporting(occurrence.amount, occurrence.currencyCode).amount;
-    return sum + (occurrence.type === 'income' ? amount : -amount);
-  }, 0);
-
-  const confirmedCount = scheduledOccurrences.filter((item) => item.recordStatus === 'confirmed').length;
-  const skippedCount = scheduledOccurrences.filter((item) => item.recordStatus === 'skipped').length;
-  const postponedCount = scheduledOccurrences.filter((item) => item.recordStatus === 'postponed').length;
-  const openCount = scheduledOccurrences.filter(
-    (item) => item.recordStatus !== 'confirmed' && item.recordStatus !== 'skipped',
-  ).length;
-
-  const tabs: { id: OccurrenceTab; label: string; count: number }[] = [
-    { id: 'due', label: 'Due', count: dueOccurrences.length },
-    { id: 'upcoming', label: 'Upcoming', count: upcomingOccurrences.length },
-    { id: 'confirmed', label: 'Confirmed', count: confirmedCount },
-    { id: 'skipped', label: 'Skipped', count: skippedCount },
-    { id: 'postponed', label: 'Postponed', count: postponedCount },
-  ];
-
-  const handleReminderPress = async () => {
+  const remindersOn = scheduledNotificationStatus === 'granted';
+  const handleReminders = async () => {
     setSyncing(true);
     setSyncNote('');
     try {
-      if (scheduledNotificationStatus !== 'granted') {
-        const nextStatus = await requestScheduledNotificationPermission();
-        setSyncNote(nextStatus === 'granted' ? 'Reminders enabled.' : 'Reminders not enabled.');
+      if (remindersOn) {
+        const { scheduled } = await syncScheduledNotifications();
+        setSyncNote(`${scheduled} reminder${scheduled === 1 ? '' : 's'} set.`);
       } else {
-        const result = await syncScheduledNotifications();
-        setSyncNote(`${result.scheduled} reminder${result.scheduled === 1 ? '' : 's'} scheduled.`);
+        const status = await requestScheduledNotificationPermission();
+        setSyncNote(status === 'granted' ? 'Reminders are on.' : 'Allow notifications in your phone settings.');
       }
     } finally {
       setSyncing(false);
     }
   };
 
-  const handleSkip = (occurrence: ScheduledOccurrence) => {
-    Alert.alert(
-      'Skip this occurrence?',
-      `${occurrence.source.description} will not be recorded for ${formatDisplayDate(occurrence.effectiveDueDate)}.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Skip', style: 'destructive', onPress: () => skipOccurrence(occurrence.id) },
-      ],
+  const row = (o: ScheduledOccurrence, index: number) => {
+    const done = o.status === 'confirmed' || o.status === 'skipped' || bills.paid.includes(o);
+    const late = !done && o.daysUntilDue < 0;
+    const automatic = normalizeRecurringSchedule(o.source)?.postMode === 'auto';
+    const proofs = evidenceForOccurrence(o.id).length;
+    const when = done
+      ? shortDay(o.dueDate)
+      : late
+      ? `${dueLabel(o.daysUntilDue)} · ${shortDay(o.dueDate).slice(4)}`
+      : o.daysUntilDue <= 7
+      ? `${dueLabel(o.daysUntilDue)} · ${shortDay(o.dueDate).slice(4)}`
+      : shortDay(o.dueDate);
+    const note = o.status === 'skipped' ? 'Skipped' : o.status === 'postponed' ? 'Postponed' : automatic && !done ? 'Adds itself' : '';
+    return (
+      <View key={o.id} style={[styles.row, index > 0 && styles.divider]}>
+        {done || automatic ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Mark ${o.source.description} as ${o.type === 'income' ? 'received' : 'paid'}`}
+            onPress={() => settle(o)}
+            style={({ pressed }) => [styles.tick, pressed && { opacity: 0.6 }]}
+          >
+            <View style={[styles.circle, late && { borderColor: colors.clay }]} />
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${o.source.description}, ${money(o)}, ${when}. More options`}
+          onPress={() => setSelected(o)}
+          style={({ pressed }) => [styles.rowMain, pressed && { opacity: 0.7 }]}
+        >
+          <CategoryBadge category={o.source.category} customCategories={customCategories} name={o.source.description} />
+          <View style={styles.copy}>
+            <Text style={styles.name} numberOfLines={1}>
+              {o.source.description}
+            </Text>
+            <Text style={[styles.meta, late && { color: colors.clay }]} numberOfLines={2}>
+              {when}
+              {note ? ` · ${note}` : ''}
+            </Text>
+            {o.ledgerArchived ? <Text style={styles.warning}>Its account is archived</Text> : null}
+          </View>
+          {proofs > 0 ? <Paperclip size={14} color={colors.moss} /> : null}
+          <Text style={[styles.amount, o.type === 'income' && { color: colors.moss }]}>
+            {o.type === 'income' ? '+' : ''}
+            {money(o)}
+          </Text>
+        </Pressable>
+      </View>
     );
   };
 
-  const handleConfirm = (override: ConfirmOccurrenceOverride) => {
-    if (!confirming) return;
-    confirmOccurrence(confirming.id, override);
-    setConfirming(null);
-  };
-
-  const handleAddEvidence = (draft: PaymentEvidenceDraft) => {
-    if (!proofing) return;
-    addPaymentEvidence(proofing.id, draft);
+  const group = (id: string, title: string, list: ScheduledOccurrence[], options: { closed?: boolean; alert?: boolean; noTotal?: boolean } = {}) => {
+    if (list.length === 0) return null;
+    const open = opened[id] ?? false;
+    const shown = options.closed ? (open ? list : []) : open ? list : list.slice(0, FEW);
+    const canToggle = options.closed || list.length > FEW;
+    const Chevron = open ? ChevronUp : ChevronDown;
+    return (
+      <View key={id}>
+        <Pressable
+          accessibilityRole={canToggle ? 'button' : 'header'}
+          accessibilityState={canToggle ? { expanded: open } : undefined}
+          disabled={!canToggle}
+          onPress={() => setOpened({ ...opened, [id]: !open })}
+          style={styles.groupHead}
+        >
+          <Text style={[styles.groupTitle, options.alert && { color: colors.clay }]}>{title}</Text>
+          <Text style={styles.groupTotal}>
+            {canToggle ? (open && !options.closed ? 'Show less' : `${options.closed ? '' : 'All '}${list.length}`) : options.noTotal ? '' : formatReportingMoney(total(list))}
+          </Text>
+          {canToggle ? <Chevron size={16} color={colors.stone500} /> : null}
+        </Pressable>
+        {shown.length > 0 ? <View style={styles.card}>{shown.map(row)}</View> : null}
+      </View>
+    );
   };
 
   return (
-    <View style={{ gap: 32 }}>
-      <View style={styles.hero}>
-        <View style={styles.heroHead}>
-          <View>
-            <Text style={styles.heroEyebrow}>Due soon net</Text>
-            <Text style={styles.heroTitle}>
-              {dueSoonTotal < 0 ? '-' : ''}
-              {formatReportingMoney(Math.abs(dueSoonTotal))}
-            </Text>
+    <View style={{ gap: 14 }}>
+      {all > 0 ? (
+        <View style={styles.summary}>
+          <Text style={styles.summaryTitle}>
+            {parseISODate(today).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+          </Text>
+          <View style={styles.figures}>
+            {[
+              { label: 'Bills', value: all, color: colors.ink },
+              { label: 'Paid', value: paid, color: colors.moss },
+              { label: 'To pay', value: toPay, color: colors.ink },
+            ].map(({ label, value, color }) => (
+              <View key={label} style={{ flexShrink: 1 }}>
+                <Text style={styles.figureLabel}>{label}</Text>
+                <Text style={[styles.figure, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {formatReportingMoney(value)}
+                </Text>
+              </View>
+            ))}
           </View>
-          <View style={styles.heroIcon}>
-            <CalendarDays size={22} color={colors.rust} />
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${(paid / all) * 100}%` }]} />
           </View>
         </View>
-        <View style={styles.heroMetrics}>
-          <Metric label="Open" value={String(openCount)} />
-          <Metric label="Confirmed" value={String(confirmedCount)} />
-          <Metric label="Skipped" value={String(skippedCount)} />
-        </View>
-      </View>
+      ) : null}
 
-      <View style={styles.reminderCard}>
-        <View style={styles.reminderCopy}>
-          <View style={styles.reminderIcon}>
-            <Bell size={16} color={colors.rust} />
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.reminderTitle}>
-              Reminders {scheduledNotificationStatus === 'granted' ? 'enabled' : 'off'}
-            </Text>
-            <Text style={styles.reminderMeta}>
-              {scheduledNotificationStatus === 'granted'
-                ? 'Local reminders for income and expenses'
-                : 'Enable local schedule reminders'}
-            </Text>
-            {syncNote ? <Text style={styles.syncNote}>{syncNote}</Text> : null}
-          </View>
+      {scheduledOccurrences.length === 0 ? (
+        <Empty msg="No bills yet. Add one and turn on Recurring." />
+      ) : null}
+
+      {group('late', 'Late', bills.late, { alert: true })}
+      {group('week', 'Next 7 days', bills.week)}
+      {group('later', 'Later', bills.later)}
+      {/* Covers three months, so a total would look like one payday. */}
+      {group('income', 'Coming in', bills.income, { noTotal: true })}
+      {group('paid', 'Paid and received', bills.paid, { closed: true })}
+      {group('skipped', 'Skipped', bills.skipped, { closed: true })}
+
+      <View style={styles.reminders}>
+        <Bell size={20} color={colors.rust} />
+        <View style={styles.copy}>
+          <Text style={styles.name}>Reminders are {remindersOn ? 'on' : 'off'}</Text>
+          <Text style={styles.meta}>{syncNote || 'A nudge on this phone before each one is due'}</Text>
         </View>
         <Pressable
-          onPress={handleReminderPress}
+          accessibilityRole="button"
           disabled={syncing || scheduledOccurrences.length === 0}
-          style={[
-            styles.reminderButton,
-            (syncing || scheduledOccurrences.length === 0) && { opacity: 0.45 },
-          ]}
+          onPress={handleReminders}
+          style={[styles.reminderButton, scheduledOccurrences.length === 0 && { opacity: 0.45 }]}
         >
           {syncing ? (
             <ActivityIndicator size="small" color={colors.paper} />
           ) : (
-            <Text style={styles.reminderButtonLabel}>
-              {scheduledNotificationStatus === 'granted' ? 'Sync' : 'Enable'}
-            </Text>
+            <Text style={styles.reminderLabel}>{remindersOn ? 'Refresh' : 'Turn on'}</Text>
           )}
         </Pressable>
       </View>
 
-      <Section title="Commitments" subtitle={`${visibleOccurrences.length} shown`}>
-        <View style={styles.tabs}>
-          {tabs.map((item) => {
-            const active = tab === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => setTab(item.id)}
-                style={[styles.tab, active && { backgroundColor: colors.ink }]}
-              >
-                <Text style={[styles.tabLabel, active && { color: colors.paper }]}>
-                  {item.label}
-                </Text>
-                <Text style={[styles.tabCount, active && { color: colors.paper }]}>
-                  {item.count}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {visibleOccurrences.length === 0 ? (
-          <Empty msg="No scheduled commitments in this view." />
-        ) : (
-          <View style={{ gap: 10 }}>
-            {visibleOccurrences.map((occurrence) => {
-              const reportingAmount = convertAmountToReporting(
-                occurrence.amount,
-                occurrence.currencyCode,
-              ).amount;
-              return (
-                <OccurrenceCard
-                  key={occurrence.id}
-                  occurrence={occurrence}
-                  reportingCurrencyCode={reportingCurrency.code}
-                  amount={formatReportingMoney(reportingAmount)}
-                  evidence={evidenceForOccurrence(occurrence.id)}
-                  onConfirm={() => setConfirming(occurrence)}
-                  onSkip={() => handleSkip(occurrence)}
-                  onPostpone={() => setPostponing(occurrence)}
-                  onProof={() => setProofing(occurrence)}
-                  onUndo={() => clearOccurrenceStatus(occurrence.id)}
-                />
-              );
-            })}
-          </View>
-        )}
-      </Section>
-
+      <BillSheet
+        occurrence={selected}
+        settled={selected ? bills.paid.includes(selected) : false}
+        proofCount={selected ? evidenceForOccurrence(selected.id).length : 0}
+        onAction={act}
+        onClose={() => setSelected(null)}
+      />
       <ConfirmOccurrenceSheet
         visible={Boolean(confirming)}
         occurrence={confirming}
-        onConfirm={handleConfirm}
+        onConfirm={(override) => {
+          if (confirming) settle(confirming, override);
+          setConfirming(null);
+        }}
         onClose={() => setConfirming(null)}
       />
-
       <DatePickerSheet
         visible={Boolean(postponing)}
-        title="Postpone occurrence"
-        value={postponing?.effectiveDueDate ?? todayISO()}
-        min={todayISO()}
+        title="Postpone to"
+        value={postponing && postponing.effectiveDueDate > today ? postponing.effectiveDueDate : today}
+        min={today}
         onSelect={(iso) => {
-          if (postponing) postponeOccurrence(postponing.id, iso);
+          if (postponing) {
+            postponeOccurrence(postponing.id, iso);
+            onNotice({
+              occurrenceId: postponing.id,
+              action: 'postponed',
+              title: `${postponing.source.description} postponed`,
+              meta: `Now due ${shortDay(iso)}`,
+            });
+          }
           setPostponing(null);
         }}
         onClose={() => setPostponing(null)}
       />
-
       <PaymentEvidenceSheet
         visible={Boolean(proofing)}
         occurrence={proofing}
         evidence={proofing ? evidenceForOccurrence(proofing.id) : []}
-        onAdd={handleAddEvidence}
+        onAdd={(draft) => {
+          if (proofing) addPaymentEvidence(proofing.id, draft);
+        }}
         onRemove={removePaymentEvidence}
         onClose={() => setProofing(null)}
       />
@@ -326,532 +295,54 @@ export function BillsScreen() {
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <View style={styles.metric}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue}>{value}</Text>
-    </View>
-  );
-}
-
-function OccurrenceCard({
-  occurrence,
-  amount,
-  reportingCurrencyCode,
-  evidence,
-  onConfirm,
-  onSkip,
-  onPostpone,
-  onProof,
-  onUndo,
-}: {
-  occurrence: ScheduledOccurrence;
-  amount: string;
-  reportingCurrencyCode: string;
-  evidence: PaymentEvidence[];
-  onConfirm: () => void;
-  onSkip: () => void;
-  onPostpone: () => void;
-  onProof: () => void;
-  onUndo: () => void;
-}) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const accent = statusAccent(occurrence, colors);
-  const canAct =
-    occurrence.recordStatus !== 'confirmed' &&
-    occurrence.recordStatus !== 'skipped';
-  const canUndo =
-    occurrence.recordStatus === 'skipped' ||
-    occurrence.recordStatus === 'postponed';
-  const strongestEvidence = evidence.find((item) => item.confidence === 'verified') ??
-    evidence.find((item) => item.confidence === 'matched') ??
-    evidence.find((item) => item.confidence === 'parsed') ??
-    evidence[0];
-  const firstPhotoEvidence = evidence.find(
-    (item) => item.type === 'photo' && Boolean(item.attachmentUri),
-  );
-
-  return (
-    <View style={styles.occurrenceCard}>
-      <View style={styles.datePill}>
-        <Text style={styles.dateMonth}>{formatMonth(occurrence.effectiveDueDate)}</Text>
-        <Text style={styles.dateDay}>{formatDay(occurrence.effectiveDueDate)}</Text>
-      </View>
-
-      <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-        <View style={styles.occurrenceHead}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.occurrenceTitle} numberOfLines={2}>
-              {occurrence.source.description}
-            </Text>
-            <Text style={styles.occurrenceMeta} numberOfLines={2}>
-              {occurrence.source.category} / {occurrence.ledgerName ?? 'Account missing'} /{' '}
-              {getFrequencyLabel(occurrence.source.recurringSchedule)}
-            </Text>
-          </View>
-          <Text
-            style={[
-              styles.occurrenceAmount,
-              { color: occurrence.type === 'income' ? colors.moss : colors.clay },
-            ]}
-          >
-            {occurrence.type === 'income' ? '+' : '-'}
-            {amount}
-          </Text>
-        </View>
-
-        <View style={styles.statusRow}>
-          <View style={[styles.statusPill, { borderColor: accent }]}>
-            {occurrence.status === 'confirmed' ? (
-              <CheckCircle2 size={12} color={accent} />
-            ) : occurrence.status === 'skipped' ? (
-              <SkipForward size={12} color={accent} />
-            ) : occurrence.status === 'due-now' ? (
-              <XCircle size={12} color={accent} />
-            ) : (
-              <Clock size={12} color={accent} />
-            )}
-            <Text style={[styles.statusLabel, { color: accent }]}>
-              {statusLabel(occurrence)}
-            </Text>
-          </View>
-          <Text style={styles.dueText}>
-            {formatDisplayDate(occurrence.effectiveDueDate)} / {reportingCurrencyCode}
-          </Text>
-          <Pressable
-            onPress={onProof}
-            accessibilityRole="button"
-            accessibilityLabel={
-              evidence.length > 0
-                ? `View ${evidence.length} proof attachment${evidence.length === 1 ? '' : 's'}`
-                : 'Add proof of payment'
-            }
-            hitSlop={6}
-            style={({ pressed }) => [
-              styles.proofPill,
-              evidence.length > 0
-                ? {
-                    borderColor: colors.moss,
-                    backgroundColor: colors.cream,
-                  }
-                : {
-                    borderColor: colors.rust,
-                    borderStyle: 'dashed',
-                  },
-              pressed && { opacity: 0.6 },
-            ]}
-          >
-            {firstPhotoEvidence?.attachmentUri ? (
-              <Image
-                source={{ uri: firstPhotoEvidence.attachmentUri }}
-                style={styles.proofThumb}
-              />
-            ) : evidence.length > 0 ? (
-              <View style={[styles.proofIconWrap, { backgroundColor: colors.moss }]}>
-                <ShieldCheck size={11} color={colors.paper} />
-              </View>
-            ) : (
-              <View style={[styles.proofIconWrap, { backgroundColor: colors.chip }]}>
-                <Paperclip size={11} color={colors.rust} />
-              </View>
-            )}
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                style={[
-                  styles.proofLabel,
-                  { color: evidence.length > 0 ? colors.moss : colors.rust },
-                ]}
-                numberOfLines={1}
-              >
-                {evidence.length > 0
-                  ? `View ${evidence.length} proof${evidence.length === 1 ? '' : 's'}`
-                  : 'Tap to add proof'}
-              </Text>
-              {evidence.length > 0 && strongestEvidence ? (
-                <Text style={styles.proofMeta} numberOfLines={1}>
-                  {evidenceConfidenceLabel(strongestEvidence)}
-                </Text>
-              ) : null}
-            </View>
-            <ChevronRight
-              size={13}
-              color={evidence.length > 0 ? colors.moss : colors.rust}
-            />
-          </Pressable>
-        </View>
-
-        {occurrence.ledgerArchived ? (
-          <Text style={styles.warningText}>Linked account archived.</Text>
-        ) : null}
-
-        <View style={styles.actions}>
-          {canUndo ? (
-            <Pressable onPress={onUndo} style={styles.secondaryAction}>
-              <RotateCcw size={13} color={colors.stone600} />
-              <Text style={styles.secondaryActionLabel}>Undo</Text>
-            </Pressable>
-          ) : null}
-          {canAct ? (
-            <>
-              <Pressable onPress={onConfirm} style={[styles.actionButton, { backgroundColor: colors.moss }]}>
-                <CheckCircle2 size={13} color={colors.paper} />
-                <Text style={styles.actionLabel}>Confirm</Text>
-              </Pressable>
-              {/*
-              <Pressable onPress={onProof} style={styles.secondaryAction}>
-                {evidence.length > 0 ? (
-                  <Eye size={13} color={colors.moss} />
-                ) : (
-                  <Paperclip size={13} color={colors.stone600} />
-                )}
-                <Text
-                  style={[
-                    styles.secondaryActionLabel,
-                    evidence.length > 0 && { color: colors.moss },
-                  ]}
-                >
-                  {evidence.length > 0 ? 'View proof' : 'Add proof'}
-                </Text>
-              </Pressable>
-              */}
-              <Pressable onPress={onPostpone} style={styles.secondaryAction}>
-                <CalendarDays size={13} color={colors.stone600} />
-                <Text style={styles.secondaryActionLabel}>Postpone</Text>
-              </Pressable>
-              <Pressable onPress={onSkip} style={styles.secondaryAction}>
-                <SkipForward size={13} color={colors.stone600} />
-                <Text style={styles.secondaryActionLabel}>Skip</Text>
-              </Pressable>
-            </>
-          ) : null}
-          {/*
-          {!canAct && !canUndo ? (
-            <Pressable onPress={onProof} style={styles.secondaryAction}>
-              {evidence.length > 0 ? (
-                <Eye size={13} color={colors.moss} />
-              ) : (
-                <Paperclip size={13} color={colors.stone600} />
-              )}
-              <Text
-                style={[
-                  styles.secondaryActionLabel,
-                  evidence.length > 0 && { color: colors.moss },
-                ]}
-              >
-                {evidence.length > 0 ? 'View proof' : 'Add proof'}
-              </Text>
-            </Pressable>
-          ) : null}
-          */}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 const createStyles = (colors: any) =>
   StyleSheet.create({
-    hero: {
-      backgroundColor: colors.ink,
-      borderRadius: 22,
-      padding: 22,
-      gap: 22,
-    },
-    heroHead: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 16,
-    },
-    heroEyebrow: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      letterSpacing: 1.5,
-      textTransform: 'uppercase',
-      color: colors.paper,
-      opacity: 0.65,
-    },
-    heroTitle: {
-      fontFamily: fonts.displayLight,
-      fontSize: 34,
-      color: colors.paper,
-      marginTop: 4,
-    },
-    heroIcon: {
-      width: 46,
-      height: 46,
-      borderRadius: 23,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.paper,
-    },
-    heroMetrics: {
-      flexDirection: 'row',
-      gap: 10,
-    },
-    metric: {
-      flex: 1,
-      minWidth: 0,
-      padding: 12,
+    summary: { padding: 18, borderRadius: 24, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.cream },
+    summaryTitle: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.ink },
+    figures: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, marginTop: 14 },
+    figureLabel: { fontFamily: fonts.body, fontSize: 13, color: colors.stone500 },
+    figure: { fontFamily: fonts.display, fontSize: 23, marginTop: 2 },
+    track: { height: 8, borderRadius: 4, backgroundColor: colors.chip, marginTop: 14, overflow: 'hidden' },
+    fill: { height: 8, borderRadius: 4, backgroundColor: colors.moss },
+    groupHead: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+    groupTitle: { flex: 1, fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.ink },
+    groupTotal: { fontFamily: fonts.body, fontSize: 14, color: colors.stone500 },
+    card: { paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.cream },
+    row: { flexDirection: 'row', alignItems: 'center' },
+    divider: { borderTopWidth: 1, borderTopColor: colors.borderSoft },
+    tick: { width: 44, minHeight: 52, marginLeft: -8, alignItems: 'center', justifyContent: 'center' },
+    circle: {
+      width: 28,
+      height: 28,
       borderRadius: 14,
-      backgroundColor: 'rgba(255,255,255,0.08)',
+      borderWidth: 2,
+      borderColor: colors.stone400,
     },
-    metricLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      letterSpacing: 1,
-      textTransform: 'uppercase',
-      color: colors.paper,
-      opacity: 0.58,
-    },
-    metricValue: {
-      fontFamily: fonts.displayLight,
-      fontSize: 23,
-      color: colors.paper,
-      marginTop: 3,
-    },
-    reminderCard: {
+    rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10 },
+    copy: { flex: 1, minWidth: 0 },
+    name: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.ink },
+    meta: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.stone500, marginTop: 1 },
+    warning: { fontFamily: fonts.body, fontSize: 12, color: colors.clay },
+    amount: { fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.ink },
+    reminders: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      backgroundColor: colors.cream,
-      borderRadius: 18,
+      padding: 14,
+      marginTop: 10,
+      borderRadius: 20,
       borderWidth: 1,
       borderColor: colors.borderSoft,
-      padding: 14,
-    },
-    reminderCopy: {
-      flex: 1,
-      minWidth: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    reminderIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: colors.paper,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    reminderTitle: {
-      fontFamily: fonts.displayMedium,
-      fontSize: 16,
-      color: colors.ink,
-    },
-    reminderMeta: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.stone500,
-      marginTop: 2,
-    },
-    syncNote: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.rust,
-      marginTop: 4,
+      backgroundColor: colors.cream,
     },
     reminderButton: {
-      minWidth: 76,
-      minHeight: 40,
-      borderRadius: 999,
+      minWidth: 84,
+      height: 44,
+      borderRadius: 22,
+      paddingHorizontal: 16,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 14,
       backgroundColor: colors.rust,
     },
-    reminderButtonLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 12,
-      color: colors.paper,
-    },
-    tabs: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginBottom: 12,
-    },
-    tab: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: colors.chip,
-    },
-    tabLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 12,
-      color: colors.inkSoft,
-    },
-    tabCount: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 11,
-      color: colors.stone500,
-    },
-    occurrenceCard: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 12,
-      backgroundColor: colors.cream,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-      padding: 14,
-    },
-    datePill: {
-      width: 50,
-      borderRadius: 12,
-      backgroundColor: colors.paper,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-      alignItems: 'center',
-      paddingVertical: 8,
-    },
-    dateMonth: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      color: colors.stone500,
-      textTransform: 'uppercase',
-      letterSpacing: 1,
-    },
-    dateDay: {
-      fontFamily: fonts.displayLight,
-      fontSize: 20,
-      color: colors.ink,
-      marginTop: 2,
-    },
-    occurrenceHead: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 10,
-    },
-    occurrenceTitle: {
-      fontFamily: fonts.displayMedium,
-      fontSize: 16,
-      color: colors.ink,
-      lineHeight: 21,
-    },
-    occurrenceMeta: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.stone500,
-      lineHeight: 16,
-      marginTop: 2,
-    },
-    occurrenceAmount: {
-      fontFamily: fonts.displayLight,
-      fontSize: 17,
-      textAlign: 'right',
-      maxWidth: 110,
-    },
-    statusRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      flexWrap: 'wrap',
-    },
-    statusPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      borderWidth: 1,
-      borderRadius: 999,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-    },
-    statusLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      letterSpacing: 0.6,
-      textTransform: 'uppercase',
-    },
-    dueText: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.stone500,
-    },
-    proofPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-      borderRadius: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 6,
-      backgroundColor: colors.chip,
-      maxWidth: '100%',
-      flexShrink: 1,
-    },
-    proofIconWrap: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    proofThumb: {
-      width: 26,
-      height: 26,
-      borderRadius: 6,
-      backgroundColor: colors.chip,
-    },
-    proofLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 11,
-      letterSpacing: 0.2,
-    },
-    proofMeta: {
-      fontFamily: fonts.body,
-      fontSize: 10,
-      color: colors.stone500,
-      marginTop: 1,
-    },
-    warningText: {
-      fontFamily: fonts.body,
-      fontSize: 11,
-      color: colors.clay,
-      fontStyle: 'italic',
-    },
-    actions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      flexWrap: 'wrap',
-    },
-    actionButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 11,
-      paddingVertical: 7,
-      borderRadius: 999,
-    },
-    actionLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 11,
-      color: colors.paper,
-    },
-    secondaryAction: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 11,
-      paddingVertical: 7,
-      borderRadius: 999,
-      backgroundColor: colors.chip,
-    },
-    secondaryActionLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 11,
-      color: colors.stone600,
-    },
+    reminderLabel: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.paper },
   });

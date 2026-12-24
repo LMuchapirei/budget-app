@@ -80,6 +80,12 @@ test('keeps the chosen navigation style, defaulting to the bottom bar', () => {
   assert.deepEqual([nav({ navStyle: 'top' }), nav({}), nav({ navStyle: 'sideways' })], ['top', 'bottom', 'bottom']);
 });
 
+test('keeps the chosen look, defaulting to modern', () => {
+  const look = (theme: object) =>
+    parseBackup(file({ themePreferences: { preset: 'warm-cream', mode: 'system', accent: null, ...theme } })).data.themePreferences?.look;
+  assert.deepEqual([look({ look: 'classic' }), look({}), look({ look: 'x' })], ['classic', 'modern', 'modern']);
+});
+
 test('backups made before the app was renamed still open', () => {
   assert.equal(parseBackup(file({}, { app: { name: 'the-budget', platform: 'mobile' } })).data.transactions.length, 1);
 });

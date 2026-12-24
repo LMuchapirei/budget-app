@@ -27,6 +27,7 @@ import {
   Moon,
   Palette,
   PanelBottom,
+  LayoutTemplate,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -46,6 +47,7 @@ import { exportBackupJson, exportTransactionsCsv } from '../services/dataExport'
 import { undoRestore } from '../services/backup';
 import { hasSafetyCopy } from '../services/backup/files';
 import { useReload } from '../context/ReloadContext';
+import { LookPicker } from '../components/LookPicker';
 import { RestoreSheet } from '../components/forms/RestoreSheet';
 import { DataHandlingSheet } from '../components/forms/DataHandlingSheet';
 import { CategoryManagerSheet } from '../components/forms/CategoryManagerSheet';
@@ -62,6 +64,7 @@ export function SettingsScreen() {
     fontPairId,
     setFontPair,
     fontPairs,
+    look,
     navStyle,
     setNavStyle,
     colors,
@@ -178,7 +181,17 @@ export function SettingsScreen() {
 
   return (
     <View style={styles.container}>
+      {look === 'classic' ? <Text style={styles.headerTitle}>Settings</Text> : null}
+
       <View style={styles.card}>
+        <View style={{ gap: 14, padding: 16, paddingBottom: 6 }}>
+          <View style={styles.rowLeft}>
+            <LayoutTemplate size={20} color={colors.stone500} />
+            <Text style={styles.rowLabel}>Look</Text>
+          </View>
+          <LookPicker />
+        </View>
+
         <View style={styles.appearanceRow}>
           <View style={styles.rowLeft}>
             <SunMoon size={20} color={colors.stone500} />
@@ -234,7 +247,7 @@ export function SettingsScreen() {
         <View style={styles.row}>
           <View style={styles.rowLeft}>
             <Lock size={20} color={colors.stone500} />
-            <Text style={styles.rowLabel}>App Lock (Biometrics/Passcode)</Text>
+            <Text style={styles.rowLabel}>App lock</Text>
           </View>
           <Switch
             value={isAppLockEnabled}
@@ -649,6 +662,7 @@ export function SettingsScreen() {
 
 const createStyles = (colors: any) =>
   StyleSheet.create({
+    headerTitle: { fontFamily: fonts.displayLight, fontSize: 32, color: colors.ink, marginBottom: 8 },
     container: { gap: 24 },
     card: {
       backgroundColor: colors.cream,

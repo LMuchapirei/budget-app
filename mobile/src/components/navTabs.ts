@@ -1,12 +1,38 @@
-import { ChartPie, House, ReceiptText, Settings, type LucideIcon } from 'lucide-react-native';
+import {
+  Bell,
+  ChartPie,
+  House,
+  ReceiptText,
+  Settings,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react-native';
+import type { Look } from '../services/storage';
 import type { ViewTab } from '../types';
 
-export const NAV_TABS: { id: ViewTab; label: string; Icon: LucideIcon }[] = [
-  { id: 'dashboard', label: 'Home', Icon: House },
-  { id: 'bills', label: 'Bills', Icon: ReceiptText },
-  { id: 'reports', label: 'Reports', Icon: ChartPie },
-  { id: 'settings', label: 'Settings', Icon: Settings },
-];
+export interface NavTab {
+  id: ViewTab;
+  label: string;
+  Icon: LucideIcon;
+}
 
-/** Looking ahead is the second half of Reports. */
-export const tabFor = (view: ViewTab): ViewTab => (view === 'projections' ? 'reports' : view);
+export const NAV_TABS: Record<Look, NavTab[]> = {
+  modern: [
+    { id: 'dashboard', label: 'Home', Icon: House },
+    { id: 'bills', label: 'Bills', Icon: ReceiptText },
+    { id: 'reports', label: 'Reports', Icon: ChartPie },
+    { id: 'settings', label: 'Settings', Icon: Settings },
+  ],
+  classic: [
+    { id: 'dashboard', label: 'Home', Icon: Wallet },
+    { id: 'bills', label: 'Bills', Icon: Bell },
+    { id: 'projections', label: 'Projections', Icon: TrendingUp },
+    { id: 'reports', label: 'Reports', Icon: ChartPie },
+    { id: 'settings', label: 'Settings', Icon: Settings },
+  ],
+};
+
+/** In the modern look, projections are the second half of Reports. */
+export const tabFor = (view: ViewTab, look: Look): ViewTab =>
+  look === 'modern' && view === 'projections' ? 'reports' : view;

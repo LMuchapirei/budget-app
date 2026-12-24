@@ -6,6 +6,8 @@ import { ALL_LEDGER_ID, useBudget } from '../context/BudgetContext';
 import { useLock } from '../context/LockContext';
 import { AccountStrip } from '../components/AccountStrip';
 import { CategoryBadge } from '../components/CategoryBadge';
+import { ClassicAccountPanel } from '../components/classic/ClassicAccountPanel';
+import { MonthOverview } from '../components/MonthOverview';
 import { MonthPicker } from '../components/MonthPicker';
 import { NextBills } from '../components/NextBills';
 import { SpendHero } from '../components/SpendHero';
@@ -28,7 +30,7 @@ import type {
   TxType,
   FxRateStatus,
 } from '../types';
-import { fonts } from '../theme';
+import { colorFor, fonts } from '../theme';
 import { dayLabel } from '../utils/leftToSpend';
 import { formatISODate } from '../utils/recurring';
 
@@ -89,7 +91,8 @@ export function DashboardScreen({
   onUpdateHandled,
 }: DashboardScreenProps) {
   const { isLocked } = useLock();
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
+  const classic = look === 'classic';
   const {
     scopedTransactions,
     ledgers,
@@ -201,7 +204,7 @@ export function DashboardScreen({
 
   // Closed, the list is simply the latest. Open, it follows the dates and type chosen above it.
   const matching = useMemo(() => {
-    if (!showAllEntries) {
+    if (!classic && !showAllEntries) {
       return newestFirst(onePerTransfer(scopedTransactions.filter((t) => t.date <= today)));
     }
     return newestFirst(onePerTransfer(monthlyTxs)).filter((t) =>
@@ -211,8 +214,8 @@ export function DashboardScreen({
         ? Boolean(t.transferPairId)
         : !t.transferPairId && t.type === entryTab,
     );
-  }, [activeLedgerId, entryTab, monthlyTxs, scopedTransactions, showAllEntries, today]);
-  const entries = matching.slice(0, showAllEntries ? entryLimit : FEW_ENTRIES);
+  }, [activeLedgerId, classic, entryTab, monthlyTxs, scopedTransactions, showAllEntries, today]);
+  const entries = matching.slice(0, classic || showAllEntries ? entryLimit : FEW_ENTRIES);
   const days = entries.reduce<{ date: string; items: Transaction[] }[]>((list, t) => {
     const last = list[list.length - 1];
     if (last?.date === t.date) last.items.push(t);
@@ -227,9 +230,9 @@ export function DashboardScreen({
     0,
   );
   // The ones closest to their limit matter most.
-  const sortedBudgets = [...visibleBudgets].sort((a, b) => b.percent - a.percent);
-  const shownBudgets = showAllBudgets ? sortedBudgets : sortedBudgets.slice(0, FEW_CARDS);
-  const shownGoals = showAllGoals ? activeGoalProgress : activeGoalProgress.slice(0, FEW_CARDS);
+  const sortedBudgets = classic ? visibleBudgets : [...visibleBudgets].sort((a, b) => b.percent - a.percent);
+  const shownBudgets = classic || showAllBudgets ? sortedBudgets : sortedBudgets.slice(0, FEW_CARDS);
+  const shownGoals = classic || showAllGoals ? activeGoalProgress : activeGoalProgress.slice(0, FEW_CARDS);
   const maskedAccountNumber = activeLedger ? maskAccountNumber(activeLedger.accountNumber) : '';
   const allAccountsMeta = activeLedger
     ? ''
@@ -248,235 +251,278 @@ export function DashboardScreen({
     { id: 'transfer', label: 'Transfers' },
   ];
 
-  return (
-    <View style={{ gap: 20 }}>
-      {activeLedger ? (
-        <View style={styles.accountHero}>
-          <Text style={styles.accountHeroLabel}>
-            {[activeLedger.name, activeLedger.currencyCode, maskedAccountNumber].filter(Boolean).join(' · ')}
-          </Text>
-          <Text
-            style={[styles.accountHeroBalance, totals.balance < 0 && { color: colors.clay }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
+  const moreButton = matching.length > entryLimit ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => setEntryLimit(entryLimit + MORE_ENTRIES)}
+      style={styles.moreButton}
+    >
+      <Text style={styles.budgetAddLabel}>Show more ({matching.length - entryLimit} left)</Text>
+    </Pressable>
+  ) : null;
+
+  const typeFilter = (
+    <View style={styles.entryTabs}>
+      {entryTabs.map(({ id, label }) => {
+        const active = entryTab === id;
+        const activeBg =
+          id === 'expense'
+            ? colors.clay
+            : id === 'income'
+            ? colors.moss
+            : id === 'transfer'
+            ? colors.rust
+            : colors.ink;
+        return (
+          <Pressable
+            key={id}
+            onPress={() => setEntryTab(id)}
+            style={[
+              styles.entryTab,
+              active && { backgroundColor: activeBg },
+            ]}
           >
-            {totals.balance < 0 ? '-' : ''}
-            {formatActiveMoney(Math.abs(totals.balance))}
+            <Text
+              style={[
+                styles.entryTabLabel,
+                { color: active ? colors.paper : colors.inkSoft },
+              ]}
+            >
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const accountActions = {
+    allBalance,
+    note: allAccountsMeta,
+    onEdit: (ledger: LedgerAccount) => setLedgerSheet({ mode: 'edit', ledger }),
+    onAdd: () => setLedgerSheet({ mode: 'add' }),
+    archivedCount: archivedLedgers.length,
+    onOpenArchived: () => setShowArchivedSheet(true),
+  };
+
+  const budgetsSection = (
+    <Section
+      title="Budgets"
+      subtitle={classic && visibleBudgets.length > 0 ? `${visibleBudgets.length} active` : undefined}
+      action={
+        !classic && visibleBudgets.length > FEW_CARDS
+          ? {
+              label: showAllBudgets ? 'Show less' : `See all ${visibleBudgets.length}`,
+              onPress: () => setShowAllBudgets(!showAllBudgets),
+            }
+          : undefined
+      }
+    >
+      {visibleBudgets.length === 0 ? (
+        <Pressable
+          onPress={() => setBudgetSheet({ mode: 'add' })}
+          style={styles.budgetEmpty}
+        >
+          <Target size={20} color={colors.rust} />
+          <Text style={styles.budgetEmptyTitle}>Set your first budget</Text>
+          <Text style={styles.budgetEmptyCopy}>
+            Cap monthly spending per category and watch your progress.
           </Text>
-          <Text style={styles.accountHeroMeta}>
-            {formatActiveMoney(totals.income)} in, {formatActiveMoney(totals.expenses)} out so far
-          </Text>
-        </View>
+        </Pressable>
       ) : (
-        <SpendHero onAddIncome={onAddIncome} />
-      )}
-
-      <AccountStrip
-        allBalance={allBalance}
-        note={allAccountsMeta}
-        onEdit={(ledger) => setLedgerSheet({ mode: 'edit', ledger })}
-        onAdd={() => setLedgerSheet({ mode: 'add' })}
-        archivedCount={archivedLedgers.length}
-        onOpenArchived={() => setShowArchivedSheet(true)}
-      />
-
-      <NextBills onOpenBills={onOpenBills} />
-
-      <Section
-        title={showAllEntries ? 'All entries' : 'Latest'}
-        action={
-          showAllEntries || matching.length > FEW_ENTRIES
-            ? {
-                label: showAllEntries ? 'Show less' : 'See all',
-                onPress: () => {
-                  setShowAllEntries(!showAllEntries);
-                  setEntryLimit(MORE_ENTRIES);
-                },
+        <View style={{ gap: 10 }}>
+          {shownBudgets.map((progress) => (
+            <BudgetProgressCard
+              key={progress.budget.id}
+              progress={progress}
+              ledgers={ledgers}
+              memberCount={sharedForBudget(progress.budget.id)?.members.length}
+              onPress={() =>
+                sharedForBudget(progress.budget.id)
+                  ? setSharedSheet({ budgetId: progress.budget.id })
+                  : setBudgetSheet({ mode: 'edit', budget: progress.budget })
               }
-            : undefined
-        }
+              formatMoney={formatReportingMoney}
+              customCategories={customCategories}
+            />
+          ))}
+          <Pressable
+            onPress={() => setBudgetSheet({ mode: 'add' })}
+            style={styles.budgetAddRow}
+          >
+            <Plus size={14} color={colors.rust} />
+            <Text style={styles.budgetAddLabel}>Add a budget</Text>
+          </Pressable>
+        </View>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setSharedSheet({ budgetId: null })}
+        style={[styles.budgetAddRow, { marginTop: 10 }]}
       >
-        {showAllEntries ? (
-          <View style={{ gap: 12 }}>
-            <MonthPicker />
-            <View style={styles.entryTabs}>
-              {entryTabs.map(({ id, label }) => {
-                const active = entryTab === id;
-                const activeBg =
-                  id === 'expense'
-                    ? colors.clay
-                    : id === 'income'
-                    ? colors.moss
-                    : id === 'transfer'
-                    ? colors.rust
-                    : colors.ink;
-                return (
-                  <Pressable
-                    key={id}
-                    onPress={() => setEntryTab(id)}
-                    style={[
-                      styles.entryTab,
-                      active && { backgroundColor: activeBg },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.entryTabLabel,
-                        { color: active ? colors.paper : colors.inkSoft },
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
+        <QrCode size={14} color={colors.rust} />
+        <Text style={styles.budgetAddLabel}>Join a shared budget</Text>
+      </Pressable>
+    </Section>
+  );
 
-        {entries.length === 0 ? (
-          <Empty msg={showAllEntries ? 'No entries for this period.' : 'Nothing yet. Tap + to add your first.'} />
-        ) : (
-          days.map(({ date, items }) => (
-            <View key={date}>
-              <Text style={styles.dayLabel}>{dayLabel(date, today)}</Text>
+  const goalsSection = (
+    <Section
+      title="Goals"
+      subtitle={classic && activeGoalProgress.length > 0 ? `${activeGoalProgress.length} tracking` : undefined}
+      action={
+        !classic && activeGoalProgress.length > FEW_CARDS
+          ? {
+              label: showAllGoals ? 'Show less' : `See all ${activeGoalProgress.length}`,
+              onPress: () => setShowAllGoals(!showAllGoals),
+            }
+          : undefined
+      }
+    >
+      {activeGoalProgress.length === 0 ? (
+        <Pressable
+          onPress={() => setGoalSheet({ mode: 'add' })}
+          style={styles.goalEmpty}
+        >
+          <Flag size={20} color={colors.rust} />
+          <Text style={styles.budgetEmptyTitle}>Create a savings goal</Text>
+          <Text style={styles.budgetEmptyCopy}>
+            Link a savings account and track progress automatically.
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={{ gap: 10 }}>
+          {shownGoals.map((progress) => (
+            <GoalProgressCard
+              key={progress.goal.id}
+              progress={progress}
+              onPress={() => setGoalSheet({ mode: 'edit', goal: progress.goal })}
+              onMarkComplete={() => markGoalComplete(progress.goal.id)}
+            />
+          ))}
+          <Pressable
+            onPress={() => setGoalSheet({ mode: 'add' })}
+            style={styles.budgetAddRow}
+          >
+            <Plus size={14} color={colors.rust} />
+            <Text style={styles.budgetAddLabel}>Add a goal</Text>
+          </Pressable>
+        </View>
+      )}
+      {completedGoalProgress.length > 0 ? (
+        <Pressable
+          onPress={() => setShowCompletedGoals(true)}
+          style={styles.completedGoalsFooter}
+        >
+          <CheckCircle2 size={14} color={colors.stone500} />
+          <Text style={styles.completedGoalsFooterLabel}>
+            {completedGoalProgress.length} completed
+          </Text>
+        </Pressable>
+      ) : null}
+    </Section>
+  );
+
+  return (
+    <View style={{ gap: classic ? 32 : 20 }}>
+      {classic ? (
+        <>
+          <ClassicAccountPanel {...accountActions} />
+          <MonthOverview />
+          {budgetsSection}
+          {goalsSection}
+          <Section title="Recent Entries" subtitle={`${entries.length} shown`}>
+            <View style={{ marginBottom: 12 }}>{typeFilter}</View>
+            {entries.length === 0 ? (
+              <Empty msg="No entries for this period." />
+            ) : (
               <View style={styles.list}>
-                {items.map((t, i) => (
+                {entries.map((t, i) => (
                   <TxRow
                     key={t.id}
                     t={t}
-                    isLast={i === items.length - 1}
+                    isLast={i === entries.length - 1}
                     customCategories={customCategories}
                     onEdit={onEditTransaction}
-                    showDate={false}
                   />
                 ))}
               </View>
+            )}
+            {moreButton}
+          </Section>
+        </>
+      ) : (
+        <>
+          {activeLedger ? (
+            <View style={styles.accountHero}>
+              <Text style={styles.accountHeroLabel}>
+                {[activeLedger.name, activeLedger.currencyCode, maskedAccountNumber].filter(Boolean).join(' · ')}
+              </Text>
+              <Text
+                style={[styles.accountHeroBalance, totals.balance < 0 && { color: colors.clay }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {totals.balance < 0 ? '-' : ''}
+                {formatActiveMoney(Math.abs(totals.balance))}
+              </Text>
+              <Text style={styles.accountHeroMeta}>
+                {formatActiveMoney(totals.income)} in, {formatActiveMoney(totals.expenses)} out so far
+              </Text>
             </View>
-          ))
-        )}
-        {showAllEntries && matching.length > entryLimit ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setEntryLimit(entryLimit + MORE_ENTRIES)}
-            style={styles.moreButton}
+          ) : (
+            <SpendHero onAddIncome={onAddIncome} />
+          )}
+          <AccountStrip {...accountActions} />
+          <NextBills onOpenBills={onOpenBills} />
+          <Section
+            title={showAllEntries ? 'All entries' : 'Latest'}
+            action={
+              showAllEntries || matching.length > FEW_ENTRIES
+                ? {
+                    label: showAllEntries ? 'Show less' : 'See all',
+                    onPress: () => {
+                      setShowAllEntries(!showAllEntries);
+                      setEntryLimit(MORE_ENTRIES);
+                    },
+                  }
+                : undefined
+            }
           >
-            <Text style={styles.budgetAddLabel}>Show more ({matching.length - entryLimit} left)</Text>
-          </Pressable>
-        ) : null}
-      </Section>
+            {showAllEntries ? (
+              <View style={{ gap: 12 }}>
+                <MonthPicker />
+                {typeFilter}
+              </View>
+            ) : null}
 
-      <Section
-        title="Budgets"
-        action={
-          visibleBudgets.length > FEW_CARDS
-            ? {
-                label: showAllBudgets ? 'Show less' : `See all ${visibleBudgets.length}`,
-                onPress: () => setShowAllBudgets(!showAllBudgets),
-              }
-            : undefined
-        }
-      >
-        {visibleBudgets.length === 0 ? (
-          <Pressable
-            onPress={() => setBudgetSheet({ mode: 'add' })}
-            style={styles.budgetEmpty}
-          >
-            <Target size={20} color={colors.rust} />
-            <Text style={styles.budgetEmptyTitle}>Set your first budget</Text>
-            <Text style={styles.budgetEmptyCopy}>
-              Cap monthly spending per category and watch your progress.
-            </Text>
-          </Pressable>
-        ) : (
-          <View style={{ gap: 10 }}>
-            {shownBudgets.map((progress) => (
-              <BudgetProgressCard
-                key={progress.budget.id}
-                progress={progress}
-                ledgers={ledgers}
-                memberCount={sharedForBudget(progress.budget.id)?.members.length}
-                onPress={() =>
-                  sharedForBudget(progress.budget.id)
-                    ? setSharedSheet({ budgetId: progress.budget.id })
-                    : setBudgetSheet({ mode: 'edit', budget: progress.budget })
-                }
-                formatMoney={formatReportingMoney}
-                customCategories={customCategories}
-              />
-            ))}
-            <Pressable
-              onPress={() => setBudgetSheet({ mode: 'add' })}
-              style={styles.budgetAddRow}
-            >
-              <Plus size={14} color={colors.rust} />
-              <Text style={styles.budgetAddLabel}>Add a budget</Text>
-            </Pressable>
-          </View>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setSharedSheet({ budgetId: null })}
-          style={[styles.budgetAddRow, { marginTop: 10 }]}
-        >
-          <QrCode size={14} color={colors.rust} />
-          <Text style={styles.budgetAddLabel}>Join a shared budget</Text>
-        </Pressable>
-      </Section>
-
-      <Section
-        title="Goals"
-        action={
-          activeGoalProgress.length > FEW_CARDS
-            ? {
-                label: showAllGoals ? 'Show less' : `See all ${activeGoalProgress.length}`,
-                onPress: () => setShowAllGoals(!showAllGoals),
-              }
-            : undefined
-        }
-      >
-        {activeGoalProgress.length === 0 ? (
-          <Pressable
-            onPress={() => setGoalSheet({ mode: 'add' })}
-            style={styles.goalEmpty}
-          >
-            <Flag size={20} color={colors.rust} />
-            <Text style={styles.budgetEmptyTitle}>Create a savings goal</Text>
-            <Text style={styles.budgetEmptyCopy}>
-              Link a savings account and track progress automatically.
-            </Text>
-          </Pressable>
-        ) : (
-          <View style={{ gap: 10 }}>
-            {shownGoals.map((progress) => (
-              <GoalProgressCard
-                key={progress.goal.id}
-                progress={progress}
-                onPress={() => setGoalSheet({ mode: 'edit', goal: progress.goal })}
-                onMarkComplete={() => markGoalComplete(progress.goal.id)}
-              />
-            ))}
-            <Pressable
-              onPress={() => setGoalSheet({ mode: 'add' })}
-              style={styles.budgetAddRow}
-            >
-              <Plus size={14} color={colors.rust} />
-              <Text style={styles.budgetAddLabel}>Add a goal</Text>
-            </Pressable>
-          </View>
-        )}
-        {completedGoalProgress.length > 0 ? (
-          <Pressable
-            onPress={() => setShowCompletedGoals(true)}
-            style={styles.completedGoalsFooter}
-          >
-            <CheckCircle2 size={14} color={colors.stone500} />
-            <Text style={styles.completedGoalsFooterLabel}>
-              {completedGoalProgress.length} completed
-            </Text>
-          </Pressable>
-        ) : null}
-      </Section>
+            {entries.length === 0 ? (
+              <Empty msg={showAllEntries ? 'No entries for this period.' : 'Nothing yet. Tap + to add your first.'} />
+            ) : (
+              days.map(({ date, items }) => (
+                <View key={date}>
+                  <Text style={styles.dayLabel}>{dayLabel(date, today)}</Text>
+                  <View style={styles.list}>
+                    {items.map((t, i) => (
+                      <TxRow
+                        key={t.id}
+                        t={t}
+                        isLast={i === items.length - 1}
+                        customCategories={customCategories}
+                        onEdit={onEditTransaction}
+                        showDate={false}
+                      />
+                    ))}
+                  </View>
+                </View>
+              ))
+            )}
+            {moreButton}
+          </Section>
+          {budgetsSection}
+          {goalsSection}
+        </>
+      )}
 
       <LedgerSheet
         visible={ledgerSheet !== null}
@@ -612,7 +658,7 @@ function BudgetProgressCard({
   formatMoney: (n: number) => string;
   customCategories: CustomCategory[];
 }) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { budget, spent, cap, percent, status, missingCurrencyCodes, carryOverAmount } = progress;
   const ledger = budget.ledgerId
@@ -627,7 +673,13 @@ function BudgetProgressCard({
     <Pressable onPress={onPress} style={styles.budgetCard}>
       <View style={styles.budgetCardHead}>
         <View style={styles.budgetCardTitleGroup}>
-          <CategoryBadge category={budget.category} customCategories={customCategories} size={32} />
+          {look === 'classic' ? (
+            <View
+              style={[styles.budgetCategoryDot, { backgroundColor: colorFor(budget.category, customCategories) }]}
+            />
+          ) : (
+            <CategoryBadge category={budget.category} customCategories={customCategories} size={32} />
+          )}
           <Text style={styles.budgetCardTitle}>{budget.category}</Text>
           {ledger ? (
             <View style={[styles.budgetLedgerPill, { borderColor: ledger.color || colors.borderSoft }]}>
@@ -1008,6 +1060,7 @@ const createStyles = (colors: any) =>
       gap: 8,
       flexWrap: 'wrap',
     },
+    budgetCategoryDot: { width: 9, height: 9, borderRadius: 5 },
     budgetCardTitle: {
       fontFamily: fonts.displayMedium,
       fontSize: 16,

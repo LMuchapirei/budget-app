@@ -52,6 +52,7 @@ import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { ReportsSwitch } from './components/ReportsSwitch';
 import { BillsScreen } from './screens/BillsScreen';
+import { ClassicBillsScreen } from './screens/classic/ClassicBillsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ProjectionsScreen } from './screens/ProjectionsScreen';
 import { ReportsScreen } from './screens/ReportsScreen';
@@ -61,6 +62,7 @@ import { TransferForm } from './components/forms/TransferForm';
 import { ImportPaymentsSheet } from './components/forms/ImportPaymentsSheet';
 import { QuickAddSheet, type EntryDraft } from './components/forms/QuickAddSheet';
 import { SavedToast } from './components/SavedToast';
+import { BillToast, type BillNotice } from './components/BillToast';
 import { QuickActionsSheet } from './components/forms/QuickActionsSheet';
 import { LockScreen } from './components/LockScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
@@ -71,7 +73,7 @@ import { useSharedText } from './components/sharing/useSharedText';
 import { useOpenedUpdate } from './components/sharing/useOpenedUpdate';
 
 function Layout() {
-  const { colors, theme, navStyle } = useTheme();
+  const { colors, theme, navStyle, look } = useTheme();
   const { loading, transactions } = useBudget();
   const { isLocked } = useLock();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -79,6 +81,9 @@ function Layout() {
   const [view, setView] = useState<ViewTab>('dashboard');
   const scrollRef = useRef<ScrollView>(null);
   const bottomNav = navStyle === 'bottom';
+  // The modern bottom bar has the add button in it. Everywhere else it floats.
+  const floatingAdd = !(bottomNav && look === 'modern');
+  const toastBottom = !floatingAdd ? 16 : bottomNav ? 92 : 104;
   // The bottom bar can be tapped from far down a page, so start each page at the top.
   useEffect(() => {
     if (bottomNav) scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -88,6 +93,7 @@ function Layout() {
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickAddType, setQuickAddType] = useState<TxType>('expense');
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [billNotice, setBillNotice] = useState<BillNotice | null>(null);
   const [showTransferForm, setShowTransferForm] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [editingTransferPairId, setEditingTransferPairId] = useState<string | null>(null);
@@ -148,6 +154,7 @@ function Layout() {
 
   const openQuickAdd = (type: TxType) => {
     setSavedId(null);
+    setBillNotice(null);
     setQuickAddType(type);
     setShowQuickAdd(true);
   };
@@ -225,10 +232,20 @@ function Layout() {
               }}
             />
           )}
-          {view === 'bills' && <BillsScreen />}
+          {view === 'bills' &&
+            (look === 'classic' ? (
+              <ClassicBillsScreen />
+            ) : (
+              <BillsScreen
+                onNotice={(notice) => {
+                  setSavedId(null);
+                  setBillNotice(notice);
+                }}
+              />
+            ))}
           {(view === 'reports' || view === 'projections') && (
             <>
-              <ReportsSwitch view={view} setView={setView} />
+              {look === 'modern' ? <ReportsSwitch view={view} setView={setView} /> : null}
               {view === 'reports' ? <ReportsScreen /> : <ProjectionsScreen />}
             </>
           )}
@@ -236,12 +253,12 @@ function Layout() {
         </View>
       </ScrollView>
 
-      {!bottomNav && view !== 'settings' && (
+      {floatingAdd && view !== 'settings' && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add money spent or received"
           onPress={() => openQuickAdd('expense')}
-          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.fab, bottomNav && { bottom: 20 }, pressed && { opacity: 0.85 }]}
         >
           <Plus size={28} color="#fff" strokeWidth={2} />
         </Pressable>
@@ -249,10 +266,13 @@ function Layout() {
       {savedEntry && (
         <SavedToast
           transaction={savedEntry}
-          bottom={bottomNav ? 16 : 104}
+          bottom={toastBottom}
           onEdit={() => openTransactionForm(savedEntry)}
           onDone={() => setSavedId(null)}
         />
+      )}
+      {billNotice && !savedEntry && (
+        <BillToast notice={billNotice} bottom={toastBottom} onDone={() => setBillNotice(null)} />
       )}
       </View>
 

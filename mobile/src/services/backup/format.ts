@@ -214,6 +214,7 @@ export function parseBackup(content: string): ParsedBackup {
               accent: isText(theme.accent) && /^#[0-9a-f]{6}$/i.test(theme.accent) ? theme.accent : null,
               fontPair: isText(theme.fontPair) ? theme.fontPair : undefined,
               navStyle: theme.navStyle === 'top' ? 'top' : 'bottom',
+              look: theme.look === 'classic' ? 'classic' : 'modern',
             }
           : null,
     },

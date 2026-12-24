@@ -20,8 +20,8 @@ export function isOpen(occurrence: ScheduledOccurrence): boolean {
   return (
     occurrence.status !== 'confirmed' &&
     occurrence.status !== 'skipped' &&
-    // The saved entry is that payment, and is already counted.
-    !isFirstPayment(occurrence.source, occurrence.originalDueDate)
+    // The saved entry is that payment. Until its date comes, it is still a bill to remember.
+    !(occurrence.daysUntilDue <= 0 && isFirstPayment(occurrence.source, occurrence.originalDueDate))
   );
 }
 
@@ -56,7 +56,8 @@ export function leftToSpend(input: {
   let stillToCome = 0;
   let billsToPay = 0;
   for (const o of input.occurrences) {
-    if (!isOpen(o) || o.dueDate > until) continue;
+    // A first payment is among the transactions, so it is already counted.
+    if (!isOpen(o) || o.dueDate > until || isFirstPayment(o.source, o.originalDueDate)) continue;
     if (o.type === 'expense') {
       // Includes late bills from last month: they still have to be paid.
       billsToPay += input.occurrenceAmount(o);

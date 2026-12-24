@@ -49,7 +49,7 @@ function formatRangeLabel(startISO: string, endISO: string) {
 }
 
 export function ReportsScreen() {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
   const {
     transactions,
     scopedTransactions,
@@ -151,7 +151,7 @@ export function ReportsScreen() {
   return (
     <View style={{ gap: 32 }}>
       <View style={{ gap: 12 }}>
-      <MonthPicker />
+      {look === 'modern' ? <MonthPicker /> : null}
       <View style={styles.scopeBar}>
         <Filter size={13} color={colors.stone500} />
         <Text style={styles.scopeText} numberOfLines={1}>
@@ -160,7 +160,7 @@ export function ReportsScreen() {
       </View>
       </View>
 
-      <MonthOverview />
+      {look === 'modern' ? <MonthOverview showAllTime /> : null}
 
       {overBudget.length > 0 ? (
         <Section

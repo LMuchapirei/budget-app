@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
 import type { ViewTab } from '../types';
-import { NAV_TABS, tabFor } from './navTabs';
+import { NAV_TABS, tabFor, type NavTab } from './navTabs';
 
 interface BottomNavProps {
   view: ViewTab;
@@ -14,12 +14,13 @@ interface BottomNavProps {
 }
 
 export function BottomNav({ view, setView, onAdd }: BottomNavProps) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
+  const tabs = NAV_TABS[look];
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const renderTab = ({ id, label, Icon }: (typeof NAV_TABS)[number]) => {
-    const active = tabFor(view) === id;
+  const renderTab = ({ id, label, Icon }: NavTab) => {
+    const active = tabFor(view, look) === id;
     return (
       <Pressable
         key={id}
@@ -48,7 +49,8 @@ export function BottomNav({ view, setView, onAdd }: BottomNavProps) {
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}
     >
-      {NAV_TABS.slice(0, 2).map(renderTab)}
+      {(look === 'modern' ? tabs.slice(0, 2) : tabs).map(renderTab)}
+      {look === 'modern' ? (
       <View style={styles.item}>
         <Pressable
           accessibilityRole="button"
@@ -59,7 +61,8 @@ export function BottomNav({ view, setView, onAdd }: BottomNavProps) {
           <Plus size={26} color={colors.paper} strokeWidth={2} />
         </Pressable>
       </View>
-      {NAV_TABS.slice(2).map(renderTab)}
+      ) : null}
+      {look === 'modern' ? tabs.slice(2).map(renderTab) : null}
     </View>
   );
 }

@@ -6,7 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
 import type { LedgerAccount } from '../types';
 
-interface AccountStripProps {
+export interface AccountStripProps {
   allBalance: number;
   /** How the total was converted, or what is missing from it. */
   note: string;

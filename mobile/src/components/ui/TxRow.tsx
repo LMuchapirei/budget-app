@@ -36,7 +36,8 @@ const SWIPE_TRIGGER = 38;
 const FLICK_VELOCITY = 0.45;
 
 export function TxRow({ t, isLast, customCategories, onEdit, showDate = true }: TxRowProps) {
-  const { colors } = useTheme();
+  const { colors, look } = useTheme();
+  const classic = look === 'classic';
   const {
     removeTransaction,
     formatMoneyForLedger,
@@ -183,9 +184,17 @@ export function TxRow({ t, isLast, customCategories, onEdit, showDate = true }: 
         >
           <Pressable
             onPress={handleRowPress}
-            style={({ pressed }) => [styles.txRow, pressed && { opacity: 0.88 }]}
+            style={({ pressed }) => [styles.txRow, classic && styles.classicRow, pressed && { opacity: 0.88 }]}
           >
-            {isTransfer ? (
+            {classic ? (
+              <View style={[styles.classicDot, { backgroundColor: `${accent}20` }]}>
+                {isTransfer ? (
+                  <ArrowLeftRight size={15} color={accent} />
+                ) : (
+                  <View style={[styles.txDotInner, { backgroundColor: accent }]} />
+                )}
+              </View>
+            ) : isTransfer ? (
               <View style={styles.transferBadge}>
                 <ArrowLeftRight size={18} color={colors.stone500} />
               </View>
@@ -195,12 +204,12 @@ export function TxRow({ t, isLast, customCategories, onEdit, showDate = true }: 
 
             <View style={styles.txMain}>
               <View style={styles.txTitleRow}>
-                <Text style={styles.txDescription} numberOfLines={2}>
+                <Text style={[styles.txDescription, classic && styles.classicDescription]} numberOfLines={2}>
                   {transferTitle}
                 </Text>
                 {t.recurring && <Repeat size={11} color={colors.stone400} />}
               </View>
-              <Text style={styles.txMeta} numberOfLines={2}>
+              <Text style={[styles.txMeta, classic && styles.classicMeta]} numberOfLines={2}>
                 {rowMeta}
               </Text>
             </View>
@@ -209,6 +218,7 @@ export function TxRow({ t, isLast, customCategories, onEdit, showDate = true }: 
               <Text
                 style={[
                   styles.txAmount,
+                  classic && styles.classicAmount,
                   {
                     // A transfer is neither earned nor spent.
                     color: isTransfer
@@ -462,6 +472,11 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 
 const createStyles = (colors: any) =>
   StyleSheet.create({
+    classicRow: { alignItems: 'flex-start', paddingVertical: 14 },
+    classicDot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+    classicDescription: { fontFamily: fonts.display, lineHeight: 19 },
+    classicMeta: { fontSize: 11, lineHeight: 16 },
+    classicAmount: { fontFamily: fonts.displayLight, fontSize: 17 },
     transferBadge: {
       width: 40,
       height: 40,
