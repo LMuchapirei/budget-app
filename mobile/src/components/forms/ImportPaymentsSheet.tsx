@@ -17,6 +17,7 @@ import { ALL_LEDGER_ID, useBudget } from '../../context/BudgetContext';
 import { useLock } from '../../context/LockContext';
 import { useTheme } from '../../context/ThemeContext';
 import { canReadSms, readRecentSms, requestSmsPermission } from '../../services/smsInbox';
+import { canReceiveText } from '../../services/sharedText';
 import { CATEGORIES, fonts } from '../../theme';
 import type { TxType } from '../../types';
 import type { DuplicateReason } from '../../utils/paymentMessages';
@@ -50,7 +51,14 @@ const PERIODS = [
   { days: 90, label: '90 days' },
 ];
 
-export function ImportPaymentsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+interface ImportPaymentsSheetProps {
+  visible: boolean;
+  /** Text sent from another app, read as soon as the sheet opens. */
+  sharedText?: string | null;
+  onClose: () => void;
+}
+
+export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaymentsSheetProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { withoutLocking } = useLock();
@@ -78,7 +86,12 @@ export function ImportPaymentsSheet({ visible, onClose }: { visible: boolean; on
     setNotice(null);
     setBlocked(false);
     setExpanded(null);
-  }, [visible]);
+    if (sharedText) {
+      setPasted(sharedText);
+      readText(sharedText);
+    }
+    // Only when the sheet opens or new text arrives.
+  }, [visible, sharedText]);
 
   const ledgerFor = (currencyCode?: string) => {
     const preferred =
@@ -145,11 +158,13 @@ export function ImportPaymentsSheet({ visible, onClose }: { visible: boolean; on
     }
   };
 
-  const readPasted = () => {
-    const messages = splitPastedMessages(pasted, formatISODate(new Date()));
+  const readText = (text: string) => {
+    const messages = splitPastedMessages(text, formatISODate(new Date()));
     const found = toCandidates(messages.map((body) => ({ body })));
     if (found.length === 0) {
-      setNotice('No completed payment found in that text. Paste the whole message, including the amount.');
+      setNotice(
+        'No completed payment found in that text. Include the whole message, with the amount and what it was for.',
+      );
       return;
     }
     setItems(found);
@@ -232,6 +247,9 @@ export function ImportPaymentsSheet({ visible, onClose }: { visible: boolean; on
         <Text style={styles.copy}>
           Copy a payment SMS or email and paste it here. For several, leave an empty line between
           them.
+          {canReceiveText
+            ? ' Quicker: in your email or messages app, select the text, then tap Share or the menu and choose The Budget.'
+            : ''}
         </Text>
         <TextInput
           value={pasted}
@@ -245,7 +263,7 @@ export function ImportPaymentsSheet({ visible, onClose }: { visible: boolean; on
           accessibilityLabel="Payment message"
           style={styles.paste}
         />
-        {button('Read message', readPasted, !pasted.trim(), canReadSms)}
+        {button('Read message', () => readText(pasted), !pasted.trim(), canReadSms)}
       </View>
     </>
   );
@@ -341,7 +359,7 @@ export function ImportPaymentsSheet({ visible, onClose }: { visible: boolean; on
             ) : null}
             <Text style={styles.label}>Message{item.sender ? ` from ${item.sender}` : ''}</Text>
             <Text style={styles.copy} selectable>
-              {item.message}
+              {item.message.length > 1500 ? `${item.message.slice(0, 1500)}…` : item.message}
             </Text>
           </View>
         ) : null}

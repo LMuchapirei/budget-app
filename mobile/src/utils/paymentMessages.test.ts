@@ -81,3 +81,107 @@ test('stays fast on long or hostile text', () => {
   for (const text of ['R1 '.repeat(6000), 'to '.repeat(6000), `paid USD 1 to ${'x '.repeat(9000)}`]) parsePaymentMessage(text, TODAY);
   assert.ok(Date.now() - start < 500, `${Date.now() - start}ms`);
 });
+
+// Emails, written to resemble common receipts. Extend with real, redacted ones.
+const EMAILS: [string, string, unknown[] | null][] = [
+  ['shop receipt with items, tax and a footer', `Thank you for shopping at Greenleaf Market!
+
+Order confirmation #100234
+December 23, 2026
+
+Bread            $1.50
+Coffee beans     $12.00
+Subtotal: $13.50
+VAT: $2.03
+Delivery: $3.00
+Grand Total: $18.53
+
+If you did not place this order, you can request that it be cancelled within 24 hours.
+Win a hamper! Spend $50 this month. Your next bill is due on 30 December.`, ['expense', 18.53, 'USD', 'Greenleaf Market', '2026-12-23']],
+  ['bank debit notice', `Dear Customer,
+
+Your account ending 1234 has been debited.
+
+Transaction amount: USD 45.00
+Merchant: SHELL BORROWDALE
+Date: 22/12/2026
+Available balance: USD 300.00
+
+We will never ask for your PIN.`, ['expense', 45, 'USD', 'Shell Borrowdale', '2026-12-22']],
+  ['money received', `Hello Ana,
+
+You've received a payment.
+
+Amount received: $250.00
+Paid by: Tendai Ncube
+Date: 2026-12-20
+
+View it in your account.`, ['income', 250, 'USD', 'Tendai Ncube', '2026-12-20']],
+  ['a landlord confirming our payment', `Good day
+
+We have received your payment of USD 420.00 for December.
+
+Payment to: Hillside Properties
+Regards
+Accounts`, ['expense', 420, 'USD', 'Hillside Properties', undefined]],
+  ['subscription receipt', `Your receipt from Netflix
+
+Date paid
+December 6, 2026
+
+Amount paid
+$9.99
+
+Payment method Visa 4242
+Your next payment of $9.99 will be charged on January 6, 2027.`, ['expense', 9.99, 'USD', 'Netflix', '2026-12-06']],
+  ['refund', `Your refund is on its way
+
+We have refunded your purchase.
+
+Total: ZAR 1,299.00
+Store: Takealot
+
+It can take 5 days.`, ['income', 1299, 'ZAR', 'Takealot', undefined]],
+  ['unpaid bill', `Your statement is ready
+
+Account: 8812
+
+Amount due: USD 60.00
+Please pay USD 60.00 by 30 December.
+
+Thank you for being a customer.`, null],
+  ['failed payment', `Hi Ana,
+
+Your payment was declined.
+
+Amount: $14.99
+Merchant: Spotify
+
+Please update your card.`, null],
+  ['advert', `Festive sale!
+
+Save $50 on your next purchase.
+Laptops from only $299
+Phones up to $100 off
+
+Shop now
+Unsubscribe`, null],
+  ['newsletter with no money', `Hello
+
+This month we moved office.
+Come and visit.
+
+Regards
+The team`, null],
+];
+for (const [name, text, expected] of EMAILS) test(`email: ${name}`, () => assert.deepEqual(read(text), expected));
+
+test('an email stating one payment twice is one payment', () => {
+  const text = 'You have paid USD 30.00 to ZESA.\n\nDetails\n\nAmount paid: USD 30.00 to ZESA\n\nThank you';
+  assert.equal(splitPastedMessages(text, TODAY).length, 1);
+});
+test('long hostile emails stay fast', () => {
+  const start = Date.now();
+  for (const text of ['Total: $1\n'.repeat(9000), 'payment to A\n'.repeat(7000), `receipt from ${'A '.repeat(45000)}`, 'a'.repeat(99000)]) splitPastedMessages(text, TODAY);
+  assert.ok(Date.now() - start < 1500, `${Date.now() - start}ms`);
+});

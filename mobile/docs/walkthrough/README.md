@@ -55,3 +55,18 @@ switches may look slightly different on a phone.
 <td width="33%" valign="top"><img src="19-paste-iphone.jpg" width="240" alt="paste iphone"><br>19. iPhone: paste an SMS or email.</td>
 <td width="33%" valign="top"><img src="20-paste-review.jpg" width="240" alt="paste review"><br>20. Check it and add it.</td>
 </tr></table>
+
+## Back up and restore
+
+<table><tr>
+<td width="33%" valign="top"><img src="21-backup-settings.jpg" width="240" alt="backup settings"><br>21. <b>Settings</b>, under <b>Data</b>.</td>
+<td width="33%" valign="top"><img src="22-restore-from-welcome.jpg" width="240" alt="restore from welcome"><br>22. On a new phone, restore from the last welcome screen.</td>
+<td width="33%" valign="top"><img src="23-restore-preview.jpg" width="240" alt="restore preview"><br>23. See what is inside before anything changes.</td>
+</tr></table>
+
+## Emails
+
+<table><tr>
+<td width="33%" valign="top"><img src="24-email-expense.jpg" width="240" alt="email expense"><br>24. Text shared from an email opens here. It uses the total, not the items.</td>
+<td width="33%" valign="top"><img src="25-email-income.jpg" width="240" alt="email income"><br>25. Money received is marked as income.</td>
+</tr></table>

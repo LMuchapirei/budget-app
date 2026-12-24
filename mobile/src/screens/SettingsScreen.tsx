@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   View,
   Text,
   Switch,
@@ -15,7 +16,9 @@ import { fonts } from '../theme';
 import {
   Bell,
   Check,
+  ArchiveRestore,
   ChevronRight,
+  Undo2,
   Database,
   Download,
   ExternalLink,
@@ -39,6 +42,10 @@ import { useOnboarding } from '../context/OnboardingContext';
 import type { FontPairId } from '../theme';
 import { PRIVACY_POLICY_URL } from '../services/legal';
 import { exportBackupJson, exportTransactionsCsv } from '../services/dataExport';
+import { undoRestore } from '../services/backup';
+import { hasSafetyCopy } from '../services/backup/files';
+import { useReload } from '../context/ReloadContext';
+import { RestoreSheet } from '../components/forms/RestoreSheet';
 import { DataHandlingSheet } from '../components/forms/DataHandlingSheet';
 import { CategoryManagerSheet } from '../components/forms/CategoryManagerSheet';
 
@@ -75,6 +82,30 @@ export function SettingsScreen() {
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [exportBusy, setExportBusy] = useState<null | 'json' | 'csv'>(null);
   const [exportNote, setExportNote] = useState('');
+  const reload = useReload();
+  const [showRestore, setShowRestore] = useState(false);
+  const [canUndoRestore, setCanUndoRestore] = useState(false);
+
+  useEffect(() => {
+    hasSafetyCopy().then(setCanUndoRestore).catch(() => undefined);
+  }, []);
+
+  const confirmUndoRestore = () =>
+    Alert.alert(
+      'Undo the last restore?',
+      'This brings back what was in the app before you restored the backup. Anything you added since then is lost.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Undo restore',
+          style: 'destructive',
+          onPress: () =>
+            undoRestore()
+              .then(reload)
+              .catch(() => Alert.alert('Could not undo', 'Your data was not changed.')),
+        },
+      ],
+    );
 
   const handleExport = async (kind: 'json' | 'csv') => {
     setExportBusy(kind);
@@ -82,9 +113,12 @@ export function SettingsScreen() {
     try {
       const result =
         kind === 'json' ? await exportBackupJson() : await exportTransactionsCsv();
+      const left = 'photosLeftOut' in result ? Number(result.photosLeftOut) : 0;
+      const photoNote =
+        left > 0 ? ` ${left} receipt ${left === 1 ? 'photo was' : 'photos were'} too large to include.` : '';
       setExportNote(
         result.shared
-          ? `Saved ${result.filename}.`
+          ? `Created ${result.filename}. Keep it somewhere other than this phone.${photoNote}`
           : `Saved to ${result.uri}. Sharing isn't available on this device.`,
       );
     } catch (err) {
@@ -429,7 +463,7 @@ export function SettingsScreen() {
             <View>
               <Text style={styles.rowLabel}>Export full backup (JSON)</Text>
               <Text style={styles.aboutMeta}>
-                Everything: transactions, ledgers, budgets, goals, schedules
+                Includes receipt photos. Not encrypted.
               </Text>
             </View>
           </View>
@@ -465,6 +499,43 @@ export function SettingsScreen() {
           )}
         </Pressable>
         {exportNote ? <Text style={styles.exportNote}>{exportNote}</Text> : null}
+
+        <View style={styles.divider} />
+
+        <Pressable
+          onPress={() => setShowRestore(true)}
+          style={styles.aboutRow}
+          accessibilityRole="button"
+        >
+          <View style={styles.rowLeft}>
+            <ArchiveRestore size={20} color={colors.stone500} />
+            <View>
+              <Text style={styles.rowLabel}>Restore a backup</Text>
+              <Text style={styles.aboutMeta}>Bring your data back, or move to a new phone</Text>
+            </View>
+          </View>
+          <ChevronRight size={16} color={colors.stone500} />
+        </Pressable>
+
+        {canUndoRestore ? (
+          <>
+            <View style={styles.divider} />
+            <Pressable
+              onPress={confirmUndoRestore}
+              style={styles.aboutRow}
+              accessibilityRole="button"
+            >
+              <View style={styles.rowLeft}>
+                <Undo2 size={20} color={colors.stone500} />
+                <View>
+                  <Text style={styles.rowLabel}>Undo last restore</Text>
+                  <Text style={styles.aboutMeta}>Go back to what you had before</Text>
+                </View>
+              </View>
+              <ChevronRight size={16} color={colors.stone500} />
+            </Pressable>
+          </>
+        ) : null}
       </View>
 
       <Text style={styles.sectionHeader}>About</Text>
@@ -524,14 +595,23 @@ export function SettingsScreen() {
       <Text style={styles.sectionHeader}>Danger Zone</Text>
       <View style={styles.card}>
         <Pressable
-          onPress={() => clearAllData()}
+          onPress={() =>
+            Alert.alert(
+              'Delete everything?',
+              'This permanently deletes all your entries, accounts, budgets and photos from this phone. Export a backup first if you may want them again.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete everything', style: 'destructive', onPress: () => clearAllData() },
+              ],
+            )
+          }
           style={styles.dangerRow}
         >
           <Trash2 size={20} color={colors.clay} />
           <Text style={styles.dangerLabel}>Clear All Data & Reset</Text>
         </Pressable>
         <Text style={styles.dangerDesc}>
-          This will permanently delete all transactions and custom categories from your device.
+          This permanently deletes everything in the app from this phone.
         </Text>
       </View>
 
@@ -539,6 +619,8 @@ export function SettingsScreen() {
         visible={showDataHandling}
         onClose={() => setShowDataHandling(false)}
       />
+
+      <RestoreSheet visible={showRestore} onClose={() => setShowRestore(false)} />
 
       <CategoryManagerSheet
         visible={showCategoryManager}

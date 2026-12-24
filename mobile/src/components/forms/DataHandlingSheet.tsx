@@ -13,6 +13,8 @@ import {
   ExternalLink,
   Globe,
   Image as ImageIcon,
+  DatabaseBackup,
+  Mail,
   MessageSquareText,
   QrCode,
   ShieldCheck,
@@ -56,6 +58,16 @@ const SECTIONS: DataSection[] = [
     Icon: MessageSquareText,
     title: 'SMS messages',
     body: 'On Android you can let the app look for payments in your SMS messages. It reads them only when you tap the button, and only on this phone. Messages are never uploaded, saved or shared, only the payments you choose to add are kept. The permission can be turned off at any time.',
+  },
+  {
+    Icon: Mail,
+    title: 'Emails',
+    body: 'The app never connects to your mailbox and never asks for your email password. It reads only the text you paste or send to it, on this phone, and does not keep it.',
+  },
+  {
+    Icon: DatabaseBackup,
+    title: 'Backups',
+    body: 'A backup is a file you make and keep wherever you choose. It holds everything in the app and is not encrypted, so store it somewhere private. After a restore, the app keeps one copy of your earlier data on this phone so you can undo it.',
   },
   {
     Icon: Globe,

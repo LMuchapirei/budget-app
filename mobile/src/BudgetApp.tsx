@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   View,
   ScrollView,
@@ -62,9 +62,11 @@ import { ImportPaymentsSheet } from './components/forms/ImportPaymentsSheet';
 import { QuickActionsSheet } from './components/forms/QuickActionsSheet';
 import { LockScreen } from './components/LockScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
+import { ReloadContext } from './context/ReloadContext';
 import { OnboardingProvider } from './context/OnboardingContext';
 import { canReadSms } from './services/smsInbox';
 import { storage } from './services/storage';
+import { useSharedText } from './components/sharing/useSharedText';
 import { useOpenedUpdate } from './components/sharing/useOpenedUpdate';
 
 function Layout() {
@@ -80,6 +82,7 @@ function Layout() {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [editingTransferPairId, setEditingTransferPairId] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState<string | null>(null);
   const [showQuickActions, setShowQuickActions] = useState(false);
   const [quickActionInitialType, setQuickActionInitialType] =
     useState<'expense' | 'income' | null>(null);
@@ -117,6 +120,22 @@ function Layout() {
   useEffect(() => {
     if (openedUpdate) setView('dashboard');
   }, [openedUpdate]);
+
+  // The same goes for text sent from an email or message. The import sheet
+  // itself does not count: new text replaces what it was showing.
+  const { text: sharedText, clearText } = useSharedText();
+  const otherFormOpen = showForm || showCreateMenu || showTransferForm || showQuickActions;
+  useEffect(() => {
+    if (!sharedText || otherFormOpen || loading || onboardedAt === undefined || showingOnboarding) return;
+    if (isLocked) {
+      // Sheets cover the lock screen, so get ours out of the way to unlock.
+      setShowImport(false);
+      return;
+    }
+    setImportText(sharedText);
+    setShowImport(true);
+    clearText();
+  }, [sharedText, otherFormOpen, loading, onboardedAt, showingOnboarding, isLocked]);
 
   const openTransactionForm = (
     transaction: Transaction | null = null,
@@ -253,6 +272,7 @@ function Layout() {
               accessibilityRole="button"
               onPress={() => {
                 setShowCreateMenu(false);
+                setImportText(null);
                 setShowImport(true);
               }}
               style={({ pressed }) => [styles.menuOption, pressed && { opacity: 0.85 }]}
@@ -306,7 +326,11 @@ function Layout() {
         }}
       />
 
-      <ImportPaymentsSheet visible={showImport} onClose={() => setShowImport(false)} />
+      <ImportPaymentsSheet
+        visible={showImport}
+        sharedText={importText}
+        onClose={() => setShowImport(false)}
+      />
 
       <TransferForm
         visible={showTransferForm}
@@ -420,6 +444,8 @@ const createStyles = (colors: any) =>
 import { LockProvider, useLock } from './context/LockContext';
 
 export default function BudgetApp() {
+  const [generation, setGeneration] = useState(0);
+  const reload = useCallback(() => setGeneration((n) => n + 1), []);
   const [fontsLoaded] = useFonts({
     Fraunces_300Light,
     Fraunces_400Regular,
@@ -447,13 +473,15 @@ export default function BudgetApp() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <BudgetProvider>
-          <LockProvider>
-            <Layout />
-          </LockProvider>
-        </BudgetProvider>
-      </ThemeProvider>
+      <ReloadContext.Provider value={reload}>
+        <ThemeProvider key={generation}>
+          <BudgetProvider>
+            <LockProvider>
+              <Layout />
+            </LockProvider>
+          </BudgetProvider>
+        </ThemeProvider>
+      </ReloadContext.Provider>
     </SafeAreaProvider>
   );
 }

@@ -163,6 +163,7 @@ Play Console → your app → **App content** → **Data safety**. Answers below
 - [ ] **Shared budgets on real phones** — run the shared budget cases in `feature-test-script.md` on an iPhone and an Android phone. `expo-camera` and `expo-crypto` are native, so this needs a new store build, not an over-the-air update.
 - [ ] **READ_SMS declaration (Play Store)** — SMS access is restricted. Google's permission table lists "SMS-based money management", but the app must complete the Permissions Declaration Form in Play Console and be approved. Check the current policy first: https://support.google.com/googleplay/android-developer/answer/10208820. If it is refused, remove `android.permission.READ_SMS` from `app.json` and delete `modules/sms-inbox`; the app then falls back to pasting by itself.
 - [ ] **SMS in the privacy policy and store listing** — say that SMS messages are read only when the user asks, only on the phone, and never uploaded or stored. Mention the feature in the listing, since Google expects it to be a core feature.
+- [ ] **Backups and email in the privacy policy** — backups are unencrypted files the user stores themselves. Email text is read only when the user pastes or shares it, on the phone, and is not kept.
 - [ ] **Terms of Service** — recommended even though only Play Store strictly requires it for paid apps.
 - [ ] **App Store category**: Finance.
 - [ ] **App Store age rating**: complete the questionnaire (almost certainly 4+).

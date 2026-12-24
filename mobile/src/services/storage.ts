@@ -15,6 +15,8 @@ import type {
   ShareProfile,
 } from '../types';
 
+import type { BackupData } from './backup/format';
+
 export interface ThemePreferencesPayload {
   preset: string;
   mode: 'system' | 'light' | 'dark';
@@ -83,6 +85,9 @@ export interface DataService {
 
   getOnboardedAt(): Promise<string | null>;
   setOnboardedAt(value: string | null): Promise<void>;
+
+  /** Swap everything for a restored backup, in one write. */
+  replaceAll(data: BackupData): Promise<void>;
 
   clearAllData(): Promise<void>;
 }
@@ -360,6 +365,29 @@ class LocalDataService implements DataService {
       return;
     }
     await AsyncStorage.setItem(this.ONBOARDED_KEY, value);
+  }
+
+  async replaceAll(data: BackupData): Promise<void> {
+    const values: [string, unknown][] = [
+      [this.STORAGE_KEY, data.transactions],
+      [this.LEDGER_KEY, data.ledgers],
+      [this.EDIT_HISTORY_KEY, data.transactionEditHistory],
+      [this.CAT_STORAGE_KEY, data.categories],
+      [this.BUDGETS_KEY, data.budgets],
+      [this.GOALS_KEY, data.goals],
+      [this.BILL_OCCURRENCES_KEY, []],
+      [this.SCHEDULED_OCCURRENCES_KEY, data.scheduledOccurrenceRecords],
+      [this.PAYMENT_EVIDENCE_KEY, data.paymentEvidence],
+      [this.SHARED_BUDGETS_KEY, data.sharedBudgets],
+      [this.SHARE_PROFILE_KEY, data.shareProfile],
+    ];
+    // Left alone when the backup has none, so the current choice stays.
+    if (data.reportingCurrency) values.push([this.REPORTING_CURRENCY_KEY, data.reportingCurrency]);
+    if (data.themePreferences) values.push([this.THEME_PREFS_KEY, data.themePreferences]);
+    await AsyncStorage.multiSet([
+      ...values.map(([key, value]): [string, string] => [key, JSON.stringify(value)]),
+      [this.ACTIVE_LEDGER_KEY, data.activeLedger ?? ''],
+    ]);
   }
 
   async clearAllData(): Promise<void> {

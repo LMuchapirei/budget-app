@@ -139,6 +139,18 @@ Last updated: 2026-05-03
 - `modules/sms-inbox` is a local Android-only Expo module; `src/services/smsInbox.ts` wraps it and asks for permission.
 - Message text is never saved. `Transaction.importKey` is a fingerprint used to avoid adding the same message twice.
 
+## Backup and restore
+
+- `src/services/backup/`: `format.ts` checks files (tested), `files.ts` touches the file system, `index.ts` builds and applies backups.
+- Restoring writes storage in one step, then remounts the providers through `ReloadContext`. Do not patch React state instead.
+- New stored data must be added to `BackupData`, `parseBackup`, `buildBackup` and `storage.replaceAll`, or it is lost on restore.
+- A copy of the data from before a restore is kept as `before-restore.json` for undo.
+
+## Email sharing
+
+- `modules/shared-text` (Android) receives text from the share and text selection menus. `useSharedText` opens the import sheet with it.
+- The app does not connect to mailboxes. Longer text goes through `emailPayment` in `paymentMessages.ts`.
+
 ## Known Follow-Ups
 
 - Clean remaining encoded text artifacts in older screens if they appear in the UI.

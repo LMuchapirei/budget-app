@@ -252,7 +252,11 @@ export function decodeFile(content: string): SharedBudgetCore {
     typeof file.checksum !== 'string' ||
     typeof file.data !== 'string'
   ) {
-    throw new ShareCodeError('That file is not a shared budget update.');
+    throw new ShareCodeError(
+      file?.data && file.schemaVersion && file.app
+        ? 'That is a full backup. Restore it in Settings, under Data.'
+        : 'That file is not a shared budget update.',
+    );
   }
   return unpack(String(file.version), file.checksum, file.data);
 }

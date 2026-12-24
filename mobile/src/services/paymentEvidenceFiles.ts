@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
-const EVIDENCE_DIR = `${FileSystem.documentDirectory ?? ''}payment-evidence/`;
+export const EVIDENCE_DIR = `${FileSystem.documentDirectory ?? ''}payment-evidence/`;
 
 function extensionFor(uri: string) {
   const clean = uri.split('?')[0];

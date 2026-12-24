@@ -35,7 +35,11 @@ const MONEY_OUT_WEAK = /\b(paid|payment|charged|debit order)\b/i;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
+/** A shop or landlord confirming that they got our money. */
+const THEY_GOT_PAID = /\b(?:received your (?:payment|order)|your payment (?:has been |was )?received|payment received\W+thank you|thank you for (?:your|the) payment)\b/i;
+
 function findDirection(text: string): TxType | null {
+  if (THEY_GOT_PAID.test(text)) return 'expense';
   const incoming = text.search(MONEY_IN);
   const outgoing = text.search(MONEY_OUT);
   if (incoming >= 0 && outgoing >= 0) return incoming < outgoing ? 'income' : 'expense';
@@ -107,7 +111,20 @@ function findDate(text: string, today: string): string | undefined {
   if (iso) candidates.push([Number(iso[1]), Number(iso[2]), Number(iso[3])]);
   const numeric = text.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2}|\d{2})\b/);
   if (numeric) {
-    candidates.push([Number(numeric[3]) % 100 + 2000, Number(numeric[2]), Number(numeric[1])]);
+    const [a, b, y] = [Number(numeric[1]), Number(numeric[2]), (Number(numeric[3]) % 100) + 2000];
+    candidates.push([y, b, a]);
+    // 12/24/2026 can only be month first.
+    if (b > 12) candidates.push([y, a, b]);
+  }
+  const monthFirst = text.match(
+    /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/i,
+  );
+  if (monthFirst) {
+    candidates.push([
+      Number(monthFirst[3]),
+      MONTHS.indexOf(monthFirst[1].toLowerCase()) + 1,
+      Number(monthFirst[2]),
+    ]);
   }
   const named = text.match(
     /\b(\d{1,2})[\s-]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,-]*(20\d{2})?\b/i,
@@ -127,10 +144,89 @@ function findDate(text: string, today: string): string | undefined {
   return undefined;
 }
 
+/** Said anywhere in an email, these mean no money moved. */
+const EMAIL_NOT_PAID =
+  /\b(otp|one[- ]time (?:pin|password|code)|verification code|(?:payment|transaction|purchase|card|transfer|order) (?:was |has been |is |could not be )?(?:declined|failed|unsuccessful|cancelled|reversed|processed)|insufficient funds|payment failed|action required)\b/i;
+const EMAIL_SUCCEEDED = /\b(?:payment|transaction|order|purchase|transfer) (?:was |has been |is )?processed\b/i;
+/** Next to the amount, these mean it is still to be paid, or an advert. */
+const NOT_YET =
+  /\b(due|will be|upcoming|outstanding|overdue|please pay|pay now|you owe|owing|save|off|win|up to|from only|qualify|estimate|quote)\b/i;
+const EMAIL_IN =
+  /\b(you(?:'ve| have)? (?:received|been paid)|(?:paid|sent) you|has been credited|was credited|credited to your|refund(?:ed)?|payout|deposited)\b/i;
+const EMAIL_OUT =
+  /\b(you(?:'ve| have)? (?:paid|sent|spent)|your (?:payment|order|receipt|purchase)|receipt|debited|purchase|payment (?:confirmation|successful|made)|proof of payment|successful payment|order (?:confirmation|summary))\b/i;
+const AMOUNT_LABELS = [
+  /\b(?:grand total|total paid|amount paid|total charged|amount charged|total amount paid|you paid|you(?:'ve| have) (?:paid|sent|received)|amount received)\W*$/i,
+  /\b(?:order total|total amount|transaction amount|payment amount|amount debited|amount credited|payment of|total)\W*$/i,
+  /\bamount\W*$/i,
+];
+const OTHER_AMOUNT =
+  /\b(sub-?total|items? total|tax|vat|levy|fee|fees|charges?|delivery|shipping|discount|tip|bal|balance|avail|available|limit|saved|savings|points|due)\W*(?:total)?\W*$/i;
+
+function emailPayment(text: string, today: string): ParsedPayment | null {
+  if (EMAIL_NOT_PAID.test(text) && !EMAIL_SUCCEEDED.test(text)) return null;
+  const incoming = text.search(EMAIL_IN);
+  const outgoing = text.search(EMAIL_OUT);
+  const type: TxType | null = THEY_GOT_PAID.test(text)
+    ? 'expense'
+    : incoming >= 0 && (outgoing < 0 || incoming < outgoing)
+    ? 'income'
+    : outgoing >= 0
+    ? 'expense'
+    : findDirection(text);
+  if (!type) return null;
+
+  // Emails list items, taxes and totals. Prefer the amount with the best label.
+  let best: { rank: number; amount: number; currencyCode?: string } | null = null;
+  for (const match of text.matchAll(MONEY)) {
+    const end = match.index + match[0].length;
+    const label = text.slice(Math.max(0, match.index - 40), match.index).replace(/\s+/g, ' ');
+    if (OTHER_AMOUNT.test(label)) continue;
+    const lineStart = text.lastIndexOf('\n', match.index) + 1;
+    const lineEnd = text.indexOf('\n', end);
+    const line = text.slice(Math.max(lineStart, match.index - 160), Math.min(lineEnd < 0 ? text.length : lineEnd, end + 80));
+    if (NOT_YET.test(line)) continue;
+    let rank = AMOUNT_LABELS.findIndex((words) => words.test(label));
+    if (rank < 0) {
+      if (!EMAIL_IN.test(line) && !EMAIL_OUT.test(line) && !findDirection(line)) continue;
+      rank = AMOUNT_LABELS.length;
+    }
+    const amount = Number((match[2] ?? match[3]).replace(/[, ]/g, ''));
+    if (amount > 0 && (!best || rank < best.rank)) {
+      best = { rank, amount, currencyCode: CURRENCIES[(match[1] ?? match[4]).toLowerCase()] };
+    }
+  }
+  if (!best) return null;
+  const { amount, currencyCode } = best;
+  return { type, amount, currencyCode, description: emailDescription(text, type), date: findDate(text, today) };
+}
+
+function emailDescription(text: string, type: TxType): string {
+  const patterns = [
+    /\b(?:merchant|payee|paid to|beneficiary|biller|seller|store|recipient)(?: name)?\s*[:\n]\s*([^\n.;,]{2,60})/gi,
+    ...(type === 'income' ? [/\b(?:sender|payer|paid by|received from)\s*[:\n]?\s*([^\n.;,]{2,60})/gi] : []),
+    /\b(?:[Rr]eceipt|[Oo]rder|[Pp]urchase|[Ii]nvoice|[Pp]ayment)(?: confirmation)? (?:from|at|to|with):?\s+([A-Z][^\n.;,!]{1,60})/g,
+    /\b(?:shopping|ordering|paying|riding|travelling) (?:at|with|from)\s+([A-Z][^\n.;,!]{1,60})/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const name = tidyName(match[1]);
+      if (name) return name;
+    }
+  }
+  return findDescription(text, type);
+}
+
+/** Long, or laid out over several lines, unlike an SMS. */
+const looksLikeEmail = (text: string) =>
+  text.length > 500 || text.split('\n').filter((line) => line.trim()).length >= 4;
+
 /** Null when the text is not a completed payment. Better to miss one than invent one. */
 export function parsePaymentMessage(text: string, today: string): ParsedPayment | null {
   const clean = text.replace(/[\u200b-\u200f\u202a-\u202e]/g, '').replace(/\u00a0/g, ' ').trim();
-  if (clean.length < 8 || clean.length > 20000 || NOT_A_PAYMENT.test(clean)) return null;
+  if (clean.length < 8 || clean.length > 100000) return null;
+  if (looksLikeEmail(clean)) return emailPayment(clean, today);
+  if (NOT_A_PAYMENT.test(clean)) return null;
   const type = findDirection(clean);
   const money = type && findAmount(clean);
   if (!type || !money) return null;
@@ -141,14 +237,17 @@ export function parsePaymentMessage(text: string, today: string): ParsedPayment 
 export function splitPastedMessages(text: string, today: string): string[] {
   const parts = text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
   const payments = parts.filter((part) => parsePaymentMessage(part, today));
-  if (payments.length > 1) return payments;
+  const whole = parsePaymentMessage(text, today);
+  // One email can state the same payment twice, in the greeting and the details.
+  const amounts = new Set(payments.map((part) => parsePaymentMessage(part, today)?.amount));
+  if (payments.length > 1 && !(whole && amounts.size === 1)) return payments;
   // An email often spreads one payment over several paragraphs.
-  if (parsePaymentMessage(text, today)) return [text.trim()];
+  if (whole) return [text.trim()];
   return payments;
 }
 
 const CATEGORY_WORDS: [RegExp, string][] = [
-  [/\b(pick n pay|pnp|ok (?:mart|zimbabwe|store)|spar|tm|shoprite|checkers|woolworths|food|butcher\w*|bakers?\w*|supermarket|grocer\w*|choppies|kfc|nando'?s|chicken inn|pizza inn|restaurant|cafe)\b/i, 'Food'],
+  [/\b(pick n pay|pnp|ok (?:mart|zimbabwe|store)|spar|tm|shoprite|checkers|woolworths|food|butcher\w*|bakers?\w*|supermarket|market|grocer\w*|choppies|kfc|nando'?s|chicken inn|pizza inn|restaurant|cafe)\b/i, 'Food'],
   [/\b(fuel|petrol|zuva|puma|total|engen|shell|sasol|bp|caltex|uber|bolt|taxi|toll|zinara|parking|bus)\b/i, 'Transport'],
   [/\b(airtime|data bundle|econet|netone|telecel|zesa|zetdc|electric\w*|water|council|vodacom|mtn|telkom|liquid|zol|telone|wifi)\b/i, 'Utilities'],
   [/\b(netflix|spotify|dstv|showmax|youtube|apple|icloud|google|subscription)\b/i, 'Subscriptions'],

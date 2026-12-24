@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
+  ArchiveRestore,
   ArrowRight,
   ExternalLink,
   Sparkles,
@@ -23,6 +24,7 @@ import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
 import { PRIVACY_POLICY_URL } from '../services/legal';
 import { DataHandlingSheet } from '../components/forms/DataHandlingSheet';
+import { RestoreSheet } from '../components/forms/RestoreSheet';
 
 interface OnboardingScreenProps {
   onComplete: () => void;
@@ -68,6 +70,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [page, setPage] = useState(0);
   const [showDataSheet, setShowDataSheet] = useState(false);
+  const [showRestore, setShowRestore] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
   const lastIndex = SLIDES.length - 1;
@@ -142,6 +145,17 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
                     <ExternalLink size={14} color={colors.rust} />
                     <Text style={styles.linkLabel}>Privacy policy</Text>
                   </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShowRestore(true)}
+                    style={({ pressed }) => [
+                      styles.linkButton,
+                      pressed && { opacity: 0.85 },
+                    ]}
+                  >
+                    <ArchiveRestore size={14} color={colors.rust} />
+                    <Text style={styles.linkLabel}>Restore a backup</Text>
+                  </Pressable>
                 </View>
               ) : null}
             </View>
@@ -176,6 +190,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         visible={showDataSheet}
         onClose={() => setShowDataSheet(false)}
       />
+      <RestoreSheet visible={showRestore} onClose={() => setShowRestore(false)} />
     </View>
   );
 }

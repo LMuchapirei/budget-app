@@ -1,5 +1,5 @@
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
+import { buildBackup } from './backup';
+import { shareExport } from './backup/files';
 import { storage } from './storage';
 import type { Transaction } from '../types';
 
@@ -8,8 +8,6 @@ export interface ExportResult {
   uri: string;
   filename: string;
 }
-
-const SCHEMA_VERSION = 1;
 
 const pad = (n: number) => n.toString().padStart(2, '0');
 
@@ -21,87 +19,14 @@ const timestampSlug = () => {
   );
 };
 
-async function shareIfAvailable(
-  uri: string,
-  mimeType: string,
-  uti: string,
-  dialogTitle: string,
-): Promise<boolean> {
-  if (!(await Sharing.isAvailableAsync())) return false;
-  await Sharing.shareAsync(uri, { mimeType, UTI: uti, dialogTitle });
-  return true;
-}
-
-export async function exportBackupJson(): Promise<ExportResult> {
-  const [
-    transactions,
-    ledgers,
-    activeLedger,
-    transactionEditHistory,
-    categories,
-    currency,
-    reportingCurrency,
-    budgets,
-    goals,
-    scheduledOccurrenceRecords,
-    paymentEvidence,
-    sharedBudgets,
-    shareProfile,
-    onboardedAt,
-    themePreferences,
-  ] = await Promise.all([
-    storage.getTransactions(),
-    storage.getLedgers(),
-    storage.getActiveLedger(),
-    storage.getTransactionEditHistory(),
-    storage.getCategories(),
-    storage.getCurrency(),
-    storage.getReportingCurrency(),
-    storage.getBudgets(),
-    storage.getGoals(),
-    storage.getScheduledOccurrenceRecords(),
-    storage.getPaymentEvidence(),
-    storage.getSharedBudgets(),
-    storage.getShareProfile(),
-    storage.getOnboardedAt(),
-    storage.getThemePreferences(),
-  ]);
-
-  const payload = {
-    schemaVersion: SCHEMA_VERSION,
-    exportedAt: new Date().toISOString(),
-    app: { name: 'the-budget', platform: 'mobile' },
-    data: {
-      transactions,
-      ledgers,
-      activeLedger,
-      transactionEditHistory,
-      categories,
-      currency,
-      reportingCurrency,
-      budgets,
-      goals,
-      scheduledOccurrenceRecords,
-      paymentEvidence,
-      sharedBudgets,
-      shareProfile,
-      onboardedAt,
-      themePreferences,
-    },
-  };
-
-  const filename = `the-budget-backup-${timestampSlug()}.json`;
-  const dir = FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? '';
-  const uri = `${dir}${filename}`;
-  await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload, null, 2));
-
-  const shared = await shareIfAvailable(
-    uri,
-    'application/json',
-    'public.json',
-    'Save your Budget backup',
-  );
-  return { shared, uri, filename };
+export async function exportBackupJson(): Promise<ExportResult & { photosLeftOut: number }> {
+  const { content, photosLeftOut } = await buildBackup({ withPhotos: true });
+  const result = await shareExport(`the-budget-backup-${timestampSlug()}.json`, content, {
+    mimeType: 'application/json',
+    UTI: 'public.json',
+    dialogTitle: 'Save your Budget backup',
+  });
+  return { ...result, photosLeftOut };
 }
 
 const csvEscape = (v: unknown): string => {
@@ -151,16 +76,9 @@ export async function exportTransactionsCsv(): Promise<ExportResult> {
     );
   }
 
-  const filename = `the-budget-transactions-${timestampSlug()}.csv`;
-  const dir = FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? '';
-  const uri = `${dir}${filename}`;
-  await FileSystem.writeAsStringAsync(uri, lines.join('\r\n'));
-
-  const shared = await shareIfAvailable(
-    uri,
-    'text/csv',
-    'public.comma-separated-values-text',
-    'Save your transaction CSV',
-  );
-  return { shared, uri, filename };
+  return shareExport(`the-budget-transactions-${timestampSlug()}.csv`, lines.join('\r\n'), {
+    mimeType: 'text/csv',
+    UTI: 'public.comma-separated-values-text',
+    dialogTitle: 'Save your transaction CSV',
+  });
 }

@@ -22,6 +22,8 @@ This document is the living test script for feature work in the mobile budget ap
 | Bill payment evidence | In progress | Receipt photo, pasted alert, reference proof | Bills proof layer |
 | Shared budgets | In progress | WhatsApp, QR, two-way sync, remove, leave | No server, needs two phones |
 | Graphs | In progress | Spending pace, earned and spent, 12-month projection | Tap a graph to read values |
+| Backup and restore | In progress | Export, restore, undo, new phone | Needs two phones for the full check |
+| Email sharing | In progress | Android share and text selection menus | iPhone uses paste |
 | Payment import | In progress | Android SMS, pasted SMS or email | Needs a real SMS inbox |
 
 ## Account Transfers
@@ -732,6 +734,29 @@ Deny SMS access. Expected: the app explains, and pasting still works.
 2. Repeat with a payment email, and with two messages separated by an empty line.
 
 Expected: iPhone shows only the paste option. Amount, name and direction are right.
+
+## Backup And Restore
+
+1. Add a few entries, a budget, and a bill with a receipt photo. In `Settings`, under `Data`, tap `Export full backup (JSON)` and save the file outside the phone, for example to Drive.
+2. On a second phone, open the app and go to the last welcome screen. Tap `Restore a backup` and choose the file.
+3. Compare entries, balances, budgets and the photo.
+4. Add an entry on that phone, restore the same file from `Settings`, then use `Undo last restore`.
+5. Try a file that is not a backup.
+6. Tap `Clear All Data & Reset` and cancel.
+
+Expected: the preview shows the right counts, both phones match, undo brings back the entry, and a wrong file changes nothing. Clearing asks first. Bill reminders are scheduled again on the new phone.
+
+Do not keep using a shared budget on both phones after a restore: they count as the same person.
+
+## Email Sharing (Android)
+
+1. In Gmail, open a receipt. Press and hold the text, choose `Select all`, then `Share` and pick The Budget.
+2. Repeat, but look for The Budget directly in the text selection menu. It may be behind the three dots.
+3. Try an income email, an unpaid bill and an advert.
+4. Repeat with the app closed, open in the background, and with app lock on.
+5. Reopen the app from recent apps afterwards.
+
+Expected: receipts and income open ready to check, with the right total. Bills not yet paid and adverts are refused. Nothing is added until confirmed, and an old email does not come back in step 5.
 
 ## Upcoming Feature Test Sections
 
