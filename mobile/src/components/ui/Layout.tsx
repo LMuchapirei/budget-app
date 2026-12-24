@@ -1,9 +1,19 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Pressable, View, Text, StyleSheet } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { fonts } from '../../theme';
 
-export function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+export function Section({
+  title,
+  subtitle,
+  action,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: { label: string; onPress: () => void };
+  children: React.ReactNode;
+}) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -14,6 +24,11 @@ export function Section({ title, subtitle, children }: { title: string; subtitle
           {title}
         </Text>
         {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+        {action ? (
+          <Pressable accessibilityRole="button" onPress={action.onPress} style={styles.sectionAction}>
+            <Text style={styles.sectionActionLabel}>{action.label}</Text>
+          </Pressable>
+        ) : null}
       </View>
       {children}
     </View>
@@ -50,13 +65,16 @@ const createStyles = (colors: any) =>
   StyleSheet.create({
     sectionHead: {
       flexDirection: 'row',
-      alignItems: 'flex-end',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 14,
+      gap: 12,
+      minHeight: 44,
+      marginBottom: 6,
     },
     sectionTitle: {
-      fontFamily: fonts.displayLight,
-      fontSize: 24,
+      flexShrink: 1,
+      fontFamily: fonts.bodySemibold,
+      fontSize: 16,
       color: colors.ink,
     },
     sectionOrnament: {
@@ -65,11 +83,11 @@ const createStyles = (colors: any) =>
     },
     sectionSubtitle: {
       fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      letterSpacing: 1.6,
+      fontSize: 13,
       color: colors.stone500,
-      textTransform: 'uppercase',
     },
+    sectionAction: { minHeight: 44, justifyContent: 'center', paddingLeft: 16 },
+    sectionActionLabel: { fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.rust },
     empty: {
       paddingVertical: 48,
       alignItems: 'center',
@@ -89,7 +107,7 @@ const createStyles = (colors: any) =>
     legendDot: { width: 8, height: 8, borderRadius: 4 },
     legendText: {
       fontFamily: fonts.body,
-      fontSize: 11,
+      fontSize: 12,
       color: colors.stone500,
     },
   });

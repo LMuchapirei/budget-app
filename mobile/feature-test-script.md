@@ -53,7 +53,7 @@ Expected result:
 - The source account balance decreases by the sent amount.
 - The destination account balance increases by the received amount.
 - `Income`, `Expenses`, budgets, and reports do not count the transfer as real income/spending.
-- `Recent Entries` shows the transfer under the `Transfers` tab.
+- `Latest` on `Home` shows the transfer, also under `See all`, then `Transfers`.
 
 ### Test Case 2: Multi-Currency Transfer
 
@@ -73,7 +73,7 @@ Expected result:
 
 ### Test Case 3: Edit A Transfer
 
-1. Open `Recent Entries`.
+1. On `Home`, go to `Latest`.
 2. Tap or swipe a transfer row and choose edit.
 3. Change the amount, direction, date, or note.
 4. Save the transfer.
@@ -699,10 +699,19 @@ Expected: both phones show the same total. With app lock on, the update appears 
 
 ## Graphs
 
-1. On `Home`, compare `Spending pace` with the same days last month. Tap the graph: the text above it changes to that day.
+1. On `Reports`, compare `Spending pace` with the same days last month. Tap the graph: the text above it changes to that day.
 2. On `Reports`, tap each month in `Earned and spent`. A month without entries is shown empty, not skipped.
-3. On `Projections`, check that the graph starts at your real total balance.
+3. On `Reports`, under `Looking ahead`, check that the graph starts at your real total balance.
 4. Check that entries dated the 1st and the last day of a month land in the right month.
+
+## Home
+
+1. `Left to spend` shows money received this month, plus income still expected, less spending, unpaid bills and money moved to savings. Tap it to see each part.
+2. Mark a bill as paid in `Bills`. The figure stays the same, because the bill was already taken off.
+3. Late bills from last month are still taken off until paid or skipped.
+4. Tap an account to see only its balance and entries. Hold it, or tap `Edit`, to change it.
+5. Under `Latest`, tap `See all` for the month picker, type filters and older entries.
+6. Swipe an entry right to edit and left to delete.
 
 ## Quick add
 

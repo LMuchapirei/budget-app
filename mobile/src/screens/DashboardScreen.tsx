@@ -1,29 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  Modal,
-  ScrollView,
-} from 'react-native';
-import {
-  Archive,
-  CheckCircle2,
-  CreditCard,
-  Flag,
-  Pencil,
-  Plus,
-  QrCode,
-  Target,
-  X,
-} from 'lucide-react-native';
+import { View, Text, Pressable, StyleSheet, Modal } from 'react-native';
+import { CheckCircle2, Flag, Pencil, Plus, QrCode, Target, X } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { ALL_LEDGER_ID, useBudget } from '../context/BudgetContext';
 import { useLock } from '../context/LockContext';
-import { SpendingPaceCard } from '../charts/SpendingPaceCard';
-import { MonthlySummary } from '../components/ui/MonthlySummary';
+import { AccountStrip } from '../components/AccountStrip';
+import { CategoryBadge } from '../components/CategoryBadge';
+import { MonthPicker } from '../components/MonthPicker';
+import { NextBills } from '../components/NextBills';
+import { SpendHero } from '../components/SpendHero';
+import { useAccountTotals } from '../components/useAccountTotals';
 import { Section, Empty } from '../components/ui/Layout';
 import { TxRow } from '../components/ui/TxRow';
 import { LedgerSheet } from '../components/forms/LedgerSheet';
@@ -33,6 +19,7 @@ import { GoalSheet } from '../components/forms/GoalSheet';
 import type {
   Budget,
   BudgetProgress,
+  CustomCategory,
   Goal,
   GoalProgress,
   LedgerAccount,
@@ -41,13 +28,20 @@ import type {
   TxType,
   FxRateStatus,
 } from '../types';
-import { colorFor, fonts } from '../theme';
-import { comparisonRange } from '../utils/chartData';
-import { formatCompactCurrencyAmount } from '../utils/currency';
+import { fonts } from '../theme';
+import { dayLabel } from '../utils/leftToSpend';
+import { formatISODate } from '../utils/recurring';
+
+// Home shows the few that matter. The rest are one tap away.
+const FEW_ENTRIES = 5;
+const MORE_ENTRIES = 20;
+const FEW_CARDS = 2;
 
 type EntryTab = 'all' | TxType | 'transfer';
 
 interface DashboardScreenProps {
+  onOpenBills: () => void;
+  onAddIncome: () => void;
   onEditTransaction: (t: Transaction) => void;
   /** A shared budget update opened from another app. */
   openedUpdate: SharedBudgetCore | null;
@@ -57,19 +51,9 @@ interface DashboardScreenProps {
 // iOS drops a modal that is presented while another is still sliding away.
 const MODAL_SWAP_MS = 400;
 
-const MS_PER_DAY = 86400000;
-
 function parseIsoDate(iso: string) {
   const [year, month, day] = iso.split('-').map(Number);
   return new Date(year, month - 1, day);
-}
-
-function isoDate(d: Date) {
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, '0'),
-    String(d.getDate()).padStart(2, '0'),
-  ].join('-');
 }
 
 function formatRateDate(value?: string) {
@@ -98,6 +82,8 @@ function getAllAccountsMeta(
 }
 
 export function DashboardScreen({
+  onOpenBills,
+  onAddIncome,
   onEditTransaction,
   openedUpdate,
   onUpdateHandled,
@@ -110,8 +96,6 @@ export function DashboardScreen({
     activeLedgers,
     activeLedgerId,
     activeLedger,
-    setActiveLedger,
-    stats,
     customCategories,
     budgetProgress,
     sharedForBudget,
@@ -125,14 +109,16 @@ export function DashboardScreen({
     formatActiveMoney,
     formatReportingMoney,
     convertAmountToReporting,
-    convertTransactionAmountToReporting,
-    getTransactionAmountForActiveView,
+    ledgerBalance,
     maskAccountNumber,
   } = useBudget();
-  const { width } = useWindowDimensions();
 
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [entryTab, setEntryTab] = useState<EntryTab>('all');
+  const [showAllEntries, setShowAllEntries] = useState(false);
+  const [entryLimit, setEntryLimit] = useState(MORE_ENTRIES);
+  const [showAllBudgets, setShowAllBudgets] = useState(false);
+  const [showAllGoals, setShowAllGoals] = useState(false);
   const [ledgerSheet, setLedgerSheet] = useState<
     { mode: 'add' } | { mode: 'edit'; ledger: LedgerAccount } | null
   >(null);
@@ -205,143 +191,45 @@ export function DashboardScreen({
     });
   }, [scopedTransactions, dateFilter]);
 
-  // Filtered recent entries based on tab
-  const filteredEntries = useMemo(() => {
-    const collapseTransferPairs = (items: Transaction[]) => {
-      if (activeLedgerId !== ALL_LEDGER_ID) return items;
-      return items.filter((t) => !t.transferPairId || t.transferDirection === 'out');
-    };
+  const today = formatISODate(new Date());
+  const onePerTransfer = (items: Transaction[]) =>
+    activeLedgerId === ALL_LEDGER_ID
+      ? items.filter((t) => !t.transferPairId || t.transferDirection === 'out')
+      : items;
+  // Sorting keeps the order things were added in within a day, newest first.
+  const newestFirst = (items: Transaction[]) => [...items].sort((a, b) => b.date.localeCompare(a.date));
 
-    const base = collapseTransferPairs(monthlyTxs);
-    if (entryTab === 'all') return base.slice(0, 20);
-    if (entryTab === 'transfer') {
-      return base.filter((t) => Boolean(t.transferPairId)).slice(0, 20);
+  // Closed, the list is simply the latest. Open, it follows the dates and type chosen above it.
+  const matching = useMemo(() => {
+    if (!showAllEntries) {
+      return newestFirst(onePerTransfer(scopedTransactions.filter((t) => t.date <= today)));
     }
-    return base
-      .filter((t) => !t.transferPairId && t.type === entryTab)
-      .slice(0, 20);
-  }, [activeLedgerId, monthlyTxs, entryTab]);
-
-  const ledgerStats = useMemo(() => {
-    const missing = new Set<string>();
-    const totals = scopedTransactions.reduce(
-      (next, transaction) => {
-        const conversion =
-          activeLedgerId === ALL_LEDGER_ID
-            ? convertTransactionAmountToReporting(transaction)
-            : { amount: Number(transaction.amount), converted: true };
-
-        if (!conversion.converted && conversion.missingCurrencyCode) {
-          missing.add(conversion.missingCurrencyCode);
-        }
-
-        // Transfers move money between ledgers and must affect the running balance,
-        // but they should not show up in the income / expenses breakdown.
-        if (transaction.transferPairId) {
-          if (transaction.type === 'income') next.transfersNet += conversion.amount;
-          else next.transfersNet -= conversion.amount;
-          return next;
-        }
-
-        if (transaction.type === 'income') {
-          next.income += conversion.amount;
-        } else {
-          next.expenses += conversion.amount;
-        }
-        return next;
-      },
-      { income: 0, expenses: 0, transfersNet: 0 },
+    return newestFirst(onePerTransfer(monthlyTxs)).filter((t) =>
+      entryTab === 'all'
+        ? true
+        : entryTab === 'transfer'
+        ? Boolean(t.transferPairId)
+        : !t.transferPairId && t.type === entryTab,
     );
+  }, [activeLedgerId, entryTab, monthlyTxs, scopedTransactions, showAllEntries, today]);
+  const entries = matching.slice(0, showAllEntries ? entryLimit : FEW_ENTRIES);
+  const days = entries.reduce<{ date: string; items: Transaction[] }[]>((list, t) => {
+    const last = list[list.length - 1];
+    if (last?.date === t.date) last.items.push(t);
+    else list.push({ date: t.date, items: [t] });
+    return list;
+  }, []);
 
-    let openingTotal = 0;
-    if (activeLedgerId === ALL_LEDGER_ID) {
-      activeLedgers.forEach((l) => {
-        const opening = Number(l.openingBalance ?? 0);
-        if (!opening) return;
-        const conv = convertAmountToReporting(opening, l.currencyCode);
-        if (!conv.converted && conv.missingCurrencyCode) {
-          missing.add(conv.missingCurrencyCode);
-        }
-        openingTotal += conv.amount;
-      });
-    } else if (activeLedger) {
-      openingTotal = Number(activeLedger.openingBalance ?? 0);
-    }
-
-    return {
-      income: totals.income,
-      expenses: totals.expenses,
-      balance: openingTotal + totals.income - totals.expenses + totals.transfersNet,
-      openingBalance: openingTotal,
-      missingCurrencyCodes: Array.from(missing),
-    };
-  }, [
-    activeLedger,
-    activeLedgerId,
-    activeLedgers,
-    convertAmountToReporting,
-    convertTransactionAmountToReporting,
-    scopedTransactions,
-  ]);
-
-  // The fair period to compare with, used by the summary card.
-  const previousRange = useMemo(() => comparisonRange(dateFilter), [dateFilter]);
-  const prevStats = useMemo(() => {
-    let income = 0;
-    let expenses = 0;
-    scopedTransactions.forEach((t) => {
-      if (t.transferPairId) return;
-      if (t.date < previousRange.startDate || t.date > previousRange.endDate) return;
-      const amount =
-        activeLedgerId === ALL_LEDGER_ID
-          ? convertTransactionAmountToReporting(t).amount
-          : Number(t.amount);
-      if (t.type === 'income') income += amount;
-      else expenses += amount;
-    });
-    return { income, expenses, balance: income - expenses };
-  }, [
-    activeLedgerId,
-    convertTransactionAmountToReporting,
-    previousRange,
-    scopedTransactions,
-  ]);
-
-  const summaryDeltas = useMemo(() => {
-    const pct = (current: number, prev: number) => {
-      if (!Number.isFinite(prev) || prev === 0) {
-        return current === 0 ? 0 : null;
-      }
-      return ((current - prev) / Math.abs(prev)) * 100;
-    };
-    const savings = (income: number, expenses: number) =>
-      income > 0 ? ((income - expenses) / income) * 100 : null;
-    return {
-      income: pct(stats.income, prevStats.income),
-      expenses: pct(stats.expenses, prevStats.expenses),
-      savings: savings(stats.income, stats.expenses),
-      prevSavings: savings(prevStats.income, prevStats.expenses),
-    };
-  }, [prevStats, stats]);
-
-  const summaryEyebrow = useMemo(() => {
-    const start = parseIsoDate(dateFilter.startDate);
-    const end = parseIsoDate(dateFilter.endDate);
-    const sameMonth =
-      start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth();
-    const startOfMonth =
-      start.getDate() === 1 &&
-      end.getDate() === new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
-    if (sameMonth && startOfMonth) {
-      return start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase();
-    }
-    return 'SELECTED PERIOD';
-  }, [dateFilter]);
-
-  const previousLabel = `${formatRateDate(`${previousRange.startDate}T00:00:00`)} – ${formatRateDate(`${previousRange.endDate}T00:00:00`)}`;
-  const formatTick = (n: number) => formatCompactCurrencyAmount(n, stats.currencySymbol ?? '');
-  const chartW = width - 24 * 2 - 16 * 2;
-  const formatLedgerMoney = formatActiveMoney;
+  const totals = useAccountTotals();
+  // The same balances as the accounts listed, so the total always adds up.
+  const allBalance = activeLedgers.reduce(
+    (sum, ledger) => sum + convertAmountToReporting(ledgerBalance(ledger.id), ledger.currencyCode).amount,
+    0,
+  );
+  // The ones closest to their limit matter most.
+  const sortedBudgets = [...visibleBudgets].sort((a, b) => b.percent - a.percent);
+  const shownBudgets = showAllBudgets ? sortedBudgets : sortedBudgets.slice(0, FEW_CARDS);
+  const shownGoals = showAllGoals ? activeGoalProgress : activeGoalProgress.slice(0, FEW_CARDS);
   const maskedAccountNumber = activeLedger ? maskAccountNumber(activeLedger.accountNumber) : '';
   const allAccountsMeta = activeLedger
     ? ''
@@ -349,7 +237,7 @@ export function DashboardScreen({
         reportingCurrency.code,
         fxStatus,
         fxRates?.asOf,
-        ledgerStats.missingCurrencyCodes,
+        totals.missingCurrencyCodes,
         fxError,
       );
 
@@ -361,149 +249,132 @@ export function DashboardScreen({
   ];
 
   return (
-    <View style={{ gap: 32 }}>
-      <View style={styles.ledgerPanel}>
-        <View style={styles.ledgerPanelHead}>
-          <View style={styles.ledgerTitleGroup}>
-            <Text style={styles.ledgerEyebrow}>
-              {activeLedger ? 'Account' : 'Overview'}
-            </Text>
-            <Text style={styles.ledgerTitle}>
-              {activeLedger?.name ?? 'All Accounts'}
-            </Text>
-            {activeLedger ? (
-              <Text style={styles.ledgerAccountMeta}>
-                {activeLedger.currencyCode} {maskedAccountNumber ? `- ${maskedAccountNumber}` : ''}
-              </Text>
-            ) : (
-              <Text style={styles.ledgerAccountMeta}>{allAccountsMeta}</Text>
-            )}
-          </View>
-          {activeLedger ? (
-            <Pressable
-              onPress={() => setLedgerSheet({ mode: 'edit', ledger: activeLedger })}
-              style={styles.ledgerIcon}
-              hitSlop={6}
-              accessibilityLabel="Edit account"
-            >
-              <Pencil size={18} color={colors.rust} />
-            </Pressable>
-          ) : (
-            <View style={styles.ledgerIcon}>
-              <CreditCard size={20} color={colors.rust} />
-            </View>
-          )}
-        </View>
-
-        <View style={styles.ledgerBalanceRow}>
-          <View>
-            <Text style={styles.ledgerMetricLabel}>Balance</Text>
-            <Text
-              style={[
-                styles.ledgerBalance,
-                { color: ledgerStats.balance >= 0 ? colors.ink : colors.clay },
-              ]}
-            >
-              {ledgerStats.balance < 0 ? '-' : ''}
-              {formatLedgerMoney(ledgerStats.balance)}
-            </Text>
-          </View>
-          <View style={styles.ledgerPair}>
-            <View>
-              <Text style={styles.ledgerMetricLabel}>Income</Text>
-              <Text style={[styles.ledgerMetric, { color: colors.moss }]}>
-                {formatLedgerMoney(ledgerStats.income)}
-              </Text>
-            </View>
-            <View>
-              <Text style={styles.ledgerMetricLabel}>Expenses</Text>
-              <Text style={[styles.ledgerMetric, { color: colors.clay }]}>
-                {formatLedgerMoney(ledgerStats.expenses)}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.ledgerChips}
-        >
-          <LedgerChip
-            label="All Accounts"
-            active={activeLedgerId === ALL_LEDGER_ID}
-            onPress={() => setActiveLedger(ALL_LEDGER_ID)}
-          />
-          {activeLedgers.map((ledger) => (
-            <LedgerChip
-              key={ledger.id}
-              label={ledger.name}
-              active={activeLedgerId === ledger.id}
-              color={ledger.color}
-              onPress={() => setActiveLedger(ledger.id)}
-              onLongPress={() => setLedgerSheet({ mode: 'edit', ledger })}
-            />
-          ))}
-          <Pressable
-            onPress={() => setLedgerSheet({ mode: 'add' })}
-            style={styles.addLedgerChip}
+    <View style={{ gap: 20 }}>
+      {activeLedger ? (
+        <View style={styles.accountHero}>
+          <Text style={styles.accountHeroLabel}>
+            {[activeLedger.name, activeLedger.currencyCode, maskedAccountNumber].filter(Boolean).join(' · ')}
+          </Text>
+          <Text
+            style={[styles.accountHeroBalance, totals.balance < 0 && { color: colors.clay }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
           >
-            <Plus size={14} color={colors.rust} />
-            <Text style={styles.addLedgerLabel}>Account</Text>
-          </Pressable>
-          {archivedLedgers.length > 0 ? (
-            <Pressable
-              onPress={() => setShowArchivedSheet(true)}
-              style={styles.archivedChip}
-            >
-              <Archive size={13} color={colors.stone500} />
-              <Text style={styles.archivedChipLabel}>
-                {archivedLedgers.length} archived
-              </Text>
-            </Pressable>
-          ) : null}
-        </ScrollView>
-      </View>
+            {totals.balance < 0 ? '-' : ''}
+            {formatActiveMoney(Math.abs(totals.balance))}
+          </Text>
+          <Text style={styles.accountHeroMeta}>
+            {formatActiveMoney(totals.income)} in, {formatActiveMoney(totals.expenses)} out so far
+          </Text>
+        </View>
+      ) : (
+        <SpendHero onAddIncome={onAddIncome} />
+      )}
 
-      <MonthlySummary
-        eyebrow={summaryEyebrow}
-        netLabel="Net for the period"
-        netValue={formatActiveMoney(Math.abs(stats.balance))}
-        netRaw={stats.balance}
-        netChange={
-          prevStats.income || prevStats.expenses ? stats.balance - prevStats.balance : null
-        }
-        comparedWith={previousLabel}
-        income={stats.income}
-        incomeDeltaPct={summaryDeltas.income}
-        expenses={stats.expenses}
-        expensesDeltaPct={summaryDeltas.expenses}
-        savingsRatePct={summaryDeltas.savings}
-        prevSavingsRatePct={summaryDeltas.prevSavings}
-        formatMoney={formatActiveMoney}
+      <AccountStrip
+        allBalance={allBalance}
+        note={allAccountsMeta}
+        onEdit={(ledger) => setLedgerSheet({ mode: 'edit', ledger })}
+        onAdd={() => setLedgerSheet({ mode: 'add' })}
+        archivedCount={archivedLedgers.length}
+        onOpenArchived={() => setShowArchivedSheet(true)}
       />
 
-      <Section title="Spending pace" subtitle="Tap the graph">
-        {monthlyTxs.length === 0 ? (
-          <Empty msg="No transactions yet. Tap the + below to begin." />
+      <NextBills onOpenBills={onOpenBills} />
+
+      <Section
+        title={showAllEntries ? 'All entries' : 'Latest'}
+        action={
+          showAllEntries || matching.length > FEW_ENTRIES
+            ? {
+                label: showAllEntries ? 'Show less' : 'See all',
+                onPress: () => {
+                  setShowAllEntries(!showAllEntries);
+                  setEntryLimit(MORE_ENTRIES);
+                },
+              }
+            : undefined
+        }
+      >
+        {showAllEntries ? (
+          <View style={{ gap: 12 }}>
+            <MonthPicker />
+            <View style={styles.entryTabs}>
+              {entryTabs.map(({ id, label }) => {
+                const active = entryTab === id;
+                const activeBg =
+                  id === 'expense'
+                    ? colors.clay
+                    : id === 'income'
+                    ? colors.moss
+                    : id === 'transfer'
+                    ? colors.rust
+                    : colors.ink;
+                return (
+                  <Pressable
+                    key={id}
+                    onPress={() => setEntryTab(id)}
+                    style={[
+                      styles.entryTab,
+                      active && { backgroundColor: activeBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.entryTabLabel,
+                        { color: active ? colors.paper : colors.inkSoft },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        {entries.length === 0 ? (
+          <Empty msg={showAllEntries ? 'No entries for this period.' : 'Nothing yet. Tap + to add your first.'} />
         ) : (
-          <SpendingPaceCard
-            transactions={scopedTransactions}
-            range={dateFilter}
-            amountOf={getTransactionAmountForActiveView}
-            formatMoney={formatActiveMoney}
-            formatTick={formatTick}
-            width={chartW}
-          />
+          days.map(({ date, items }) => (
+            <View key={date}>
+              <Text style={styles.dayLabel}>{dayLabel(date, today)}</Text>
+              <View style={styles.list}>
+                {items.map((t, i) => (
+                  <TxRow
+                    key={t.id}
+                    t={t}
+                    isLast={i === items.length - 1}
+                    customCategories={customCategories}
+                    onEdit={onEditTransaction}
+                    showDate={false}
+                  />
+                ))}
+              </View>
+            </View>
+          ))
         )}
+        {showAllEntries && matching.length > entryLimit ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setEntryLimit(entryLimit + MORE_ENTRIES)}
+            style={styles.moreButton}
+          >
+            <Text style={styles.budgetAddLabel}>Show more ({matching.length - entryLimit} left)</Text>
+          </Pressable>
+        ) : null}
       </Section>
 
       <Section
         title="Budgets"
-        subtitle={
-          visibleBudgets.length > 0
-            ? `${visibleBudgets.length} active`
-            : 'this month'
+        action={
+          visibleBudgets.length > FEW_CARDS
+            ? {
+                label: showAllBudgets ? 'Show less' : `See all ${visibleBudgets.length}`,
+                onPress: () => setShowAllBudgets(!showAllBudgets),
+              }
+            : undefined
         }
       >
         {visibleBudgets.length === 0 ? (
@@ -519,7 +390,7 @@ export function DashboardScreen({
           </Pressable>
         ) : (
           <View style={{ gap: 10 }}>
-            {visibleBudgets.map((progress) => (
+            {shownBudgets.map((progress) => (
               <BudgetProgressCard
                 key={progress.budget.id}
                 progress={progress}
@@ -555,10 +426,13 @@ export function DashboardScreen({
 
       <Section
         title="Goals"
-        subtitle={
-          activeGoalProgress.length > 0
-            ? `${activeGoalProgress.length} tracking`
-            : 'savings targets'
+        action={
+          activeGoalProgress.length > FEW_CARDS
+            ? {
+                label: showAllGoals ? 'Show less' : `See all ${activeGoalProgress.length}`,
+                onPress: () => setShowAllGoals(!showAllGoals),
+              }
+            : undefined
         }
       >
         {activeGoalProgress.length === 0 ? (
@@ -574,7 +448,7 @@ export function DashboardScreen({
           </Pressable>
         ) : (
           <View style={{ gap: 10 }}>
-            {activeGoalProgress.map((progress) => (
+            {shownGoals.map((progress) => (
               <GoalProgressCard
                 key={progress.goal.id}
                 progress={progress}
@@ -602,62 +476,6 @@ export function DashboardScreen({
             </Text>
           </Pressable>
         ) : null}
-      </Section>
-
-      <Section
-        title="Recent Entries"
-        subtitle={`${filteredEntries.length} shown`}
-      >
-        {/* Type filter tabs */}
-        <View style={styles.entryTabs}>
-          {entryTabs.map(({ id, label }) => {
-            const active = entryTab === id;
-            const activeBg =
-              id === 'expense'
-                ? colors.clay
-                : id === 'income'
-                ? colors.moss
-                : id === 'transfer'
-                ? colors.rust
-                : colors.ink;
-            return (
-              <Pressable
-                key={id}
-                onPress={() => setEntryTab(id)}
-                style={[
-                  styles.entryTab,
-                  active && { backgroundColor: activeBg },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.entryTabLabel,
-                    { color: active ? colors.paper : colors.inkSoft },
-                  ]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {filteredEntries.length === 0 ? (
-          <Empty msg="No entries for this period." />
-        ) : (
-          <View style={styles.list}>
-            {filteredEntries.map((t, i) => (
-              <View key={t.id}>
-                <TxRow
-                  t={t}
-                  isLast={i === filteredEntries.length - 1}
-                  customCategories={customCategories}
-                  onEdit={onEditTransaction}
-                />
-              </View>
-            ))}
-          </View>
-        )}
       </Section>
 
       <LedgerSheet
@@ -792,7 +610,7 @@ function BudgetProgressCard({
   memberCount?: number;
   onPress: () => void;
   formatMoney: (n: number) => string;
-  customCategories: { title: string; color: string }[];
+  customCategories: CustomCategory[];
 }) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -809,12 +627,7 @@ function BudgetProgressCard({
     <Pressable onPress={onPress} style={styles.budgetCard}>
       <View style={styles.budgetCardHead}>
         <View style={styles.budgetCardTitleGroup}>
-          <View
-            style={[
-              styles.budgetCategoryDot,
-              { backgroundColor: colorFor(budget.category, customCategories as any) },
-            ]}
-          />
+          <CategoryBadge category={budget.category} customCategories={customCategories} size={32} />
           <Text style={styles.budgetCardTitle}>{budget.category}</Text>
           {ledger ? (
             <View style={[styles.budgetLedgerPill, { borderColor: ledger.color || colors.borderSoft }]}>
@@ -1078,117 +891,20 @@ function CompletedGoalsSheet({
   );
 }
 
-function LedgerChip({
-  label,
-  active,
-  color,
-  onPress,
-  onLongPress,
-}: {
-  label: string;
-  active: boolean;
-  color?: string;
-  onPress: () => void;
-  onLongPress?: () => void;
-}) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
-  return (
-    <Pressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={350}
-      style={[styles.ledgerChip, active && { backgroundColor: colors.ink }]}
-    >
-      <View
-        style={[
-          styles.ledgerChipDot,
-          { backgroundColor: active ? colors.paper : color ?? colors.rust },
-        ]}
-      />
-      <Text style={[styles.ledgerChipLabel, active && { color: colors.paper }]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const createStyles = (colors: any) =>
   StyleSheet.create({
-    ledgerPanel: {
+    accountHero: {
       backgroundColor: colors.cream,
-      borderRadius: 20,
+      borderRadius: 24,
       borderWidth: 1,
       borderColor: colors.borderSoft,
-      padding: 18,
-      gap: 18,
+      padding: 22,
     },
-    ledgerPanelHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 12,
-    },
-    ledgerTitleGroup: {
-      flex: 1,
-      minWidth: 0,
-    },
-    ledgerEyebrow: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      letterSpacing: 1.4,
-      textTransform: 'uppercase',
-      color: colors.stone500,
-    },
-    ledgerTitle: {
-      fontFamily: fonts.displayLight,
-      fontSize: 28,
-      color: colors.ink,
-      marginTop: 2,
-    },
-    ledgerAccountMeta: {
-      fontFamily: fonts.body,
-      fontSize: 12,
-      color: colors.stone500,
-      marginTop: 3,
-    },
-    ledgerIcon: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      backgroundColor: colors.chip,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    ledgerBalanceRow: {
-      gap: 16,
-    },
-    ledgerMetricLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 10,
-      letterSpacing: 1.2,
-      textTransform: 'uppercase',
-      color: colors.stone500,
-      marginBottom: 4,
-    },
-    ledgerBalance: {
-      fontFamily: fonts.displayLight,
-      fontSize: 34,
-    },
-    ledgerPair: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      gap: 16,
-    },
-    ledgerMetric: {
-      fontFamily: fonts.displayLight,
-      fontSize: 20,
-    },
-    ledgerChips: {
-      gap: 8,
-      paddingRight: 8,
-    },
+    accountHeroLabel: { fontFamily: fonts.body, fontSize: 14, color: colors.inkSoft },
+    accountHeroBalance: { fontFamily: fonts.display, fontSize: 44, lineHeight: 56, marginTop: 2, color: colors.ink },
+    accountHeroMeta: { fontFamily: fonts.body, fontSize: 13, color: colors.stone500, marginTop: 6 },
+    dayLabel: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.stone500, marginTop: 10, marginBottom: 8 },
+    moreButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
     ledgerChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1202,42 +918,6 @@ const createStyles = (colors: any) =>
       width: 7,
       height: 7,
       borderRadius: 4,
-    },
-    ledgerChipLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 12,
-      color: colors.inkSoft,
-    },
-    addLedgerChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: colors.paper,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-      borderStyle: 'dashed',
-    },
-    addLedgerLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 12,
-      color: colors.rust,
-    },
-    archivedChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: colors.chip,
-    },
-    archivedChipLabel: {
-      fontFamily: fonts.bodyMedium,
-      fontSize: 12,
-      color: colors.stone500,
     },
     archivedRow: {
       flexDirection: 'row',
@@ -1257,7 +937,7 @@ const createStyles = (colors: any) =>
     },
     archivedRowMeta: {
       fontFamily: fonts.body,
-      fontSize: 11,
+      fontSize: 12,
       color: colors.stone500,
       marginTop: 2,
     },
@@ -1294,7 +974,7 @@ const createStyles = (colors: any) =>
       alignItems: 'center',
       gap: 6,
       paddingHorizontal: 14,
-      paddingVertical: 12,
+      minHeight: 44,
       borderRadius: 14,
       backgroundColor: colors.paper,
       borderWidth: 1,
@@ -1328,11 +1008,6 @@ const createStyles = (colors: any) =>
       gap: 8,
       flexWrap: 'wrap',
     },
-    budgetCategoryDot: {
-      width: 9,
-      height: 9,
-      borderRadius: 5,
-    },
     budgetCardTitle: {
       fontFamily: fonts.displayMedium,
       fontSize: 16,
@@ -1346,7 +1021,7 @@ const createStyles = (colors: any) =>
     },
     budgetLedgerPillLabel: {
       fontFamily: fonts.bodyMedium,
-      fontSize: 10,
+      fontSize: 12,
       letterSpacing: 0.6,
       color: colors.stone600,
     },
@@ -1373,16 +1048,16 @@ const createStyles = (colors: any) =>
     },
     budgetMetaPrimary: {
       fontFamily: fonts.bodyMedium,
-      fontSize: 12,
+      fontSize: 13,
       color: colors.ink,
     },
     budgetMetaSecondary: {
       fontFamily: fonts.body,
-      fontSize: 11,
+      fontSize: 12,
     },
     budgetWarning: {
       fontFamily: fonts.body,
-      fontSize: 11,
+      fontSize: 12,
       color: colors.stone500,
       fontStyle: 'italic',
     },
@@ -1431,14 +1106,14 @@ const createStyles = (colors: any) =>
     },
     goalStatusLabel: {
       fontFamily: fonts.bodyMedium,
-      fontSize: 10,
+      fontSize: 12,
       letterSpacing: 0.6,
       textTransform: 'uppercase',
     },
     goalLedgerText: {
       flexShrink: 1,
       fontFamily: fonts.body,
-      fontSize: 11,
+      fontSize: 12,
       color: colors.stone500,
     },
     goalPercent: {
@@ -1459,7 +1134,7 @@ const createStyles = (colors: any) =>
     },
     goalDetailText: {
       fontFamily: fonts.body,
-      fontSize: 11,
+      fontSize: 12,
       color: colors.stone500,
     },
     goalCompleteButton: {
@@ -1504,32 +1179,19 @@ const createStyles = (colors: any) =>
       borderWidth: 1,
       borderColor: colors.borderSoft,
     },
-    card: {
-      backgroundColor: colors.cream,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: colors.borderSoft,
-      padding: 16,
-    },
-    legendWrapper: {
-      flexDirection: 'row',
-      gap: 18,
-      justifyContent: 'center',
-      marginTop: 8,
-    },
     entryTabs: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 6,
-      marginBottom: 12,
+
       padding: 4,
       backgroundColor: colors.chip,
       borderRadius: 999,
-      alignSelf: 'flex-start',
     },
     entryTab: {
-      paddingHorizontal: 16,
-      paddingVertical: 7,
+      flexGrow: 1,
+      minHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 10,
       borderRadius: 999,
     },
     entryTabLabel: {

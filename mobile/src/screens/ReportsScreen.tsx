@@ -15,6 +15,8 @@ import { colorFor, fonts } from '../theme';
 import { BarChart } from '../charts/BarChart';
 import { Section, Empty, Legend } from '../components/ui/Layout';
 import { TxRow } from '../components/ui/TxRow';
+import { MonthOverview } from '../components/MonthOverview';
+import { MonthPicker } from '../components/MonthPicker';
 import type { CustomCategory, Transaction } from '../types';
 import { monthlyTotals } from '../utils/chartData';
 import { formatCompactCurrencyAmount } from '../utils/currency';
@@ -148,12 +150,17 @@ export function ReportsScreen() {
 
   return (
     <View style={{ gap: 32 }}>
+      <View style={{ gap: 12 }}>
+      <MonthPicker />
       <View style={styles.scopeBar}>
         <Filter size={13} color={colors.stone500} />
         <Text style={styles.scopeText} numberOfLines={1}>
           {periodLabel} · {scopeLabel}
         </Text>
       </View>
+      </View>
+
+      <MonthOverview />
 
       {overBudget.length > 0 ? (
         <Section

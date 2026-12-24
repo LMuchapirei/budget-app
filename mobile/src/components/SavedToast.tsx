@@ -9,12 +9,14 @@ const VISIBLE_MS = 7000;
 
 interface SavedToastProps {
   transaction: Transaction;
+  /** Distance from the bottom, to clear the add button. */
+  bottom: number;
   onEdit: () => void;
   onDone: () => void;
 }
 
 /** Confirms a one-tap save, and is the way back from a wrong tap. */
-export function SavedToast({ transaction, onEdit, onDone }: SavedToastProps) {
+export function SavedToast({ transaction, bottom, onEdit, onDone }: SavedToastProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatMoneyForLedger, ledgers, removeTransaction } = useBudget();
@@ -26,7 +28,7 @@ export function SavedToast({ transaction, onEdit, onDone }: SavedToastProps) {
   }, [transaction.id]);
 
   return (
-    <View style={styles.toast} accessibilityLiveRegion="polite">
+    <View style={[styles.toast, { bottom }]} accessibilityLiveRegion="polite">
       <View style={styles.copy}>
         <Text style={styles.title} numberOfLines={1}>
           {formatMoneyForLedger(transaction.amount, transaction.ledgerId)} {transaction.description}
@@ -59,7 +61,6 @@ const createStyles = (colors: any) =>
       position: 'absolute',
       left: 16,
       right: 16,
-      bottom: 104,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,

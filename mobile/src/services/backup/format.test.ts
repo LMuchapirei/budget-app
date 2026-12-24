@@ -74,10 +74,10 @@ test('drops reminders from the old phone and unsafe photos and shared budgets', 
   assert.equal(d.sharedBudgets.length, 0);
 });
 
-test('keeps the chosen navigation style, defaulting to top tabs', () => {
+test('keeps the chosen navigation style, defaulting to the bottom bar', () => {
   const nav = (theme: object) =>
     parseBackup(file({ themePreferences: { preset: 'warm-cream', mode: 'system', accent: null, ...theme } })).data.themePreferences?.navStyle;
-  assert.deepEqual([nav({ navStyle: 'bottom' }), nav({}), nav({ navStyle: 'sideways' })], ['bottom', 'top', 'top']);
+  assert.deepEqual([nav({ navStyle: 'top' }), nav({}), nav({ navStyle: 'sideways' })], ['top', 'bottom', 'bottom']);
 });
 
 test('backups made before the app was renamed still open', () => {

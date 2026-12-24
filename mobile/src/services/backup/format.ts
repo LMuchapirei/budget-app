@@ -213,7 +213,7 @@ export function parseBackup(content: string): ParsedBackup {
               mode: theme.mode as ThemePreferencesPayload['mode'],
               accent: isText(theme.accent) && /^#[0-9a-f]{6}$/i.test(theme.accent) ? theme.accent : null,
               fontPair: isText(theme.fontPair) ? theme.fontPair : undefined,
-              navStyle: theme.navStyle === 'bottom' ? 'bottom' : 'top',
+              navStyle: theme.navStyle === 'top' ? 'top' : 'bottom',
             }
           : null,
     },

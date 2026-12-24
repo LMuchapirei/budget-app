@@ -14,10 +14,12 @@ import { useTheme } from '../../context/ThemeContext';
 import type { Transaction, CustomCategory, TransactionEditHistory } from '../../types';
 import { colorFor, fonts } from '../../theme';
 import { useBudget } from '../../context/BudgetContext';
+import { CategoryBadge } from '../CategoryBadge';
 import {
   formatDisplayDate,
   getNextOccurrenceDate,
   getRecurringDescription,
+  parseISODate,
 } from '../../utils/recurring';
 
 interface TxRowProps {
@@ -25,13 +27,15 @@ interface TxRowProps {
   isLast: boolean;
   customCategories: CustomCategory[];
   onEdit?: (t: Transaction) => void;
+  /** Off where the list already has a heading for each day. */
+  showDate?: boolean;
 }
 
 const SWIPE_OPEN = 86;
 const SWIPE_TRIGGER = 38;
 const FLICK_VELOCITY = 0.45;
 
-export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
+export function TxRow({ t, isLast, customCategories, onEdit, showDate = true }: TxRowProps) {
   const { colors } = useTheme();
   const {
     removeTransaction,
@@ -64,8 +68,9 @@ export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
   const transferMeta = isTransfer
     ? `${ledger?.name ?? 'Cash'} ${
         t.transferDirection === 'out' ? 'to' : 'from'
-      } ${counterpartLedger?.name ?? 'another account'} - ${formatShortDate(t.date)}`
-    : `${t.category} - ${ledger?.name ?? 'Cash'} - ${formatShortDate(t.date)}`;
+      } ${counterpartLedger?.name ?? 'another account'}`
+    : [t.category === t.description ? '' : t.category, ledger?.name ?? 'Cash'].filter(Boolean).join(' · ');
+  const rowMeta = showDate ? `${transferMeta} · ${formatShortDate(t.date)}` : transferMeta;
   const edits = useMemo(
     () => transactionEditHistory.filter((edit) => edit.transactionId === t.id),
     [transactionEditHistory, t.id],
@@ -180,13 +185,13 @@ export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
             onPress={handleRowPress}
             style={({ pressed }) => [styles.txRow, pressed && { opacity: 0.88 }]}
           >
-            <View style={[styles.txDot, { backgroundColor: `${accent}20` }]}>
-              {isTransfer ? (
-                <ArrowLeftRight size={15} color={accent} />
-              ) : (
-                <View style={[styles.txDotInner, { backgroundColor: accent }]} />
-              )}
-            </View>
+            {isTransfer ? (
+              <View style={styles.transferBadge}>
+                <ArrowLeftRight size={18} color={colors.stone500} />
+              </View>
+            ) : (
+              <CategoryBadge category={t.category} customCategories={customCategories} name={t.description} />
+            )}
 
             <View style={styles.txMain}>
               <View style={styles.txTitleRow}>
@@ -196,7 +201,7 @@ export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
                 {t.recurring && <Repeat size={11} color={colors.stone400} />}
               </View>
               <Text style={styles.txMeta} numberOfLines={2}>
-                {transferMeta}
+                {rowMeta}
               </Text>
             </View>
 
@@ -205,10 +210,9 @@ export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
                 style={[
                   styles.txAmount,
                   {
+                    // A transfer is neither earned nor spent.
                     color: isTransfer
-                      ? isIncome
-                        ? colors.moss
-                        : colors.clay
+                      ? colors.stone500
                       : isIncome
                       ? colors.moss
                       : colors.ink,
@@ -244,7 +248,7 @@ export function TxRow({ t, isLast, customCategories, onEdit }: TxRowProps) {
 }
 
 function formatShortDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', {
+  return parseISODate(iso).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
   });
@@ -458,6 +462,14 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 
 const createStyles = (colors: any) =>
   StyleSheet.create({
+    transferBadge: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.chip,
+    },
     swipeFrame: {
       position: 'relative',
       overflow: 'hidden',
@@ -490,17 +502,10 @@ const createStyles = (colors: any) =>
     },
     txRow: {
       flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 12,
-      paddingVertical: 14,
-    },
-    txDot: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
       alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 4,
+      gap: 12,
+      minHeight: 66,
+      paddingVertical: 11,
     },
     txDotInner: { width: 8, height: 8, borderRadius: 4 },
     txMain: {
@@ -515,25 +520,25 @@ const createStyles = (colors: any) =>
     },
     txDescription: {
       flexShrink: 1,
-      fontFamily: fonts.display,
+      fontFamily: fonts.bodySemibold,
       fontSize: 15,
-      lineHeight: 19,
+      lineHeight: 20,
       color: colors.ink,
     },
     txMeta: {
       fontFamily: fonts.body,
-      fontSize: 11,
+      fontSize: 13,
       color: colors.stone500,
-      marginTop: 2,
-      lineHeight: 16,
+      marginTop: 1,
+      lineHeight: 18,
     },
     txSide: {
       alignItems: 'flex-end',
-      minWidth: 96,
+      minWidth: 64,
     },
     txAmount: {
-      fontFamily: fonts.displayLight,
-      fontSize: 17,
+      fontFamily: fonts.bodySemibold,
+      fontSize: 15,
       textAlign: 'right',
       maxWidth: 116,
     },

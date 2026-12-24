@@ -1,50 +1,65 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
 import type { ViewTab } from '../types';
-import { NAV_TABS } from './navTabs';
+import { NAV_TABS, tabFor } from './navTabs';
 
 interface BottomNavProps {
   view: ViewTab;
   setView: (v: ViewTab) => void;
+  onAdd: () => void;
 }
 
-export function BottomNav({ view, setView }: BottomNavProps) {
+export function BottomNav({ view, setView, onAdd }: BottomNavProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const renderTab = ({ id, label, Icon }: (typeof NAV_TABS)[number]) => {
+    const active = tabFor(view) === id;
+    return (
+      <Pressable
+        key={id}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: active }}
+        onPress={() => setView(id)}
+        style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
+      >
+        <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
+          <Icon size={20} color={active ? colors.rust : colors.stone500} />
+        </View>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.15}
+          style={[styles.label, active && styles.labelActive]}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
 
   return (
     <View
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}
     >
-      {NAV_TABS.map(({ id, label, Icon }) => {
-        const active = view === id;
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="tab"
-            accessibilityLabel={label}
-            accessibilityState={{ selected: active }}
-            onPress={() => setView(id)}
-            style={({ pressed }) => [styles.item, pressed && { opacity: 0.7 }]}
-          >
-            <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
-              <Icon size={20} color={active ? colors.rust : colors.stone500} />
-            </View>
-            <Text
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.15}
-              style={[styles.label, active && styles.labelActive]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {NAV_TABS.slice(0, 2).map(renderTab)}
+      <View style={styles.item}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add money spent or received"
+          onPress={onAdd}
+          style={({ pressed }) => [styles.add, pressed && { opacity: 0.85 }]}
+        >
+          <Plus size={26} color={colors.paper} strokeWidth={2} />
+        </Pressable>
+      </View>
+      {NAV_TABS.slice(2).map(renderTab)}
     </View>
   );
 }
@@ -60,6 +75,14 @@ const createStyles = (colors: any) =>
       borderTopColor: colors.borderSoft,
     },
     item: { flex: 1, minHeight: 48, alignItems: 'center', gap: 3 },
+    add: {
+      width: 58,
+      height: 48,
+      borderRadius: 17,
+      backgroundColor: colors.rust,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     iconWrap: {
       paddingHorizontal: 16,
       paddingVertical: 4,
@@ -68,7 +91,7 @@ const createStyles = (colors: any) =>
     iconWrapActive: { backgroundColor: colors.chip },
     label: {
       fontFamily: fonts.bodyMedium,
-      fontSize: 11,
+      fontSize: 12,
       color: colors.stone500,
     },
     labelActive: { color: colors.ink },

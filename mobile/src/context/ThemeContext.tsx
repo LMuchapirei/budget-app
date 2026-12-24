@@ -355,7 +355,7 @@ const DEFAULT_PREFERENCES: ThemePreferences = {
   mode: DEFAULT_MODE,
   accent: null,
   fontPair: DEFAULT_FONT_PAIR,
-  navStyle: 'top',
+  navStyle: 'bottom',
 };
 
 function resolveFontPairId(value: string | undefined): FontPairId {
@@ -415,7 +415,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           mode: saved.mode ?? DEFAULT_MODE,
           accent: saved.accent ?? null,
           fontPair,
-          navStyle: saved.navStyle === 'bottom' ? 'bottom' : 'top',
+          navStyle: saved.navStyle === 'top' ? 'top' : 'bottom',
         });
         return;
       }

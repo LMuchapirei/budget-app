@@ -50,6 +50,7 @@ import type { Transaction, TxType, ViewTab } from './types';
 
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { ReportsSwitch } from './components/ReportsSwitch';
 import { BillsScreen } from './screens/BillsScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
 import { ProjectionsScreen } from './screens/ProjectionsScreen';
@@ -211,6 +212,8 @@ function Layout() {
         <View key={view} style={{ flex: 1 }}>
           {view === 'dashboard' && (
             <DashboardScreen
+              onOpenBills={() => setView('bills')}
+              onAddIncome={() => openQuickAdd('income')}
               openedUpdate={openedUpdate}
               onUpdateHandled={clearUpdate}
               onEditTransaction={(transaction) => {
@@ -223,18 +226,22 @@ function Layout() {
             />
           )}
           {view === 'bills' && <BillsScreen />}
-          {view === 'projections' && <ProjectionsScreen />}
-          {view === 'reports' && <ReportsScreen />}
+          {(view === 'reports' || view === 'projections') && (
+            <>
+              <ReportsSwitch view={view} setView={setView} />
+              {view === 'reports' ? <ReportsScreen /> : <ProjectionsScreen />}
+            </>
+          )}
           {view === 'settings' && <SettingsScreen />}
         </View>
       </ScrollView>
 
-      {view !== 'settings' && (
+      {!bottomNav && view !== 'settings' && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add money spent or received"
           onPress={() => openQuickAdd('expense')}
-          style={({ pressed }) => [styles.fab, bottomNav && styles.fabAboveNav, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.85 }]}
         >
           <Plus size={28} color="#fff" strokeWidth={2} />
         </Pressable>
@@ -242,13 +249,14 @@ function Layout() {
       {savedEntry && (
         <SavedToast
           transaction={savedEntry}
+          bottom={bottomNav ? 16 : 104}
           onEdit={() => openTransactionForm(savedEntry)}
           onDone={() => setSavedId(null)}
         />
       )}
       </View>
 
-      {bottomNav && <BottomNav view={view} setView={setView} />}
+      {bottomNav && <BottomNav view={view} setView={setView} onAdd={() => openQuickAdd('expense')} />}
 
       <QuickAddSheet
         visible={showQuickAdd}
@@ -352,7 +360,6 @@ const createStyles = (colors: any) =>
       shadowOffset: { width: 0, height: 6 },
       elevation: 6,
     },
-    fabAboveNav: { bottom: 20 },
   });
 
 import { LockProvider, useLock } from './context/LockContext';

@@ -178,8 +178,6 @@ export function SettingsScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.headerTitle}>Settings</Text>
-
       <View style={styles.card}>
         <View style={styles.appearanceRow}>
           <View style={styles.rowLeft}>
@@ -652,12 +650,6 @@ export function SettingsScreen() {
 const createStyles = (colors: any) =>
   StyleSheet.create({
     container: { gap: 24 },
-    headerTitle: {
-      fontFamily: fonts.displayLight,
-      fontSize: 32,
-      color: colors.ink,
-      marginBottom: 8,
-    },
     card: {
       backgroundColor: colors.cream,
       borderRadius: 16,
