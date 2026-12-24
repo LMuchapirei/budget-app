@@ -85,6 +85,36 @@ export function recentEntries(transactions: Transaction[], type: TxType, limit =
     .slice(0, limit);
 }
 
+const STEPS = [0.5, 1, 2, 3, 5, 10, 15, 20, 30, 50, 100, 200, 500];
+/** Roughly how many units buy what one dollar does, in round numbers. */
+const SCALE: Record<string, number> = { ZAR: 10, ZWG: 20, ZWL: 1000, JPY: 100 };
+
+/** Round amounts to pick from, plus the ones this person keeps using, smallest first. */
+export function quickAmounts(
+  transactions: Transaction[],
+  type: TxType,
+  currencyCode: string,
+  currencyOf: (ledgerId?: string) => string | undefined,
+): { amounts: number[]; usual: number } {
+  const scale = (SCALE[currencyCode] ?? 1) * (type === 'income' ? 10 : 1);
+  const counts = new Map<number, number>();
+  for (const t of transactions) {
+    if (!typedIn(t, type) || currencyOf(t.ledgerId) !== currencyCode) continue;
+    counts.set(t.amount, (counts.get(t.amount) ?? 0) + 1);
+  }
+  const own = Array.from(counts.entries())
+    // Twice can be a coincidence.
+    .filter(([, uses]) => uses > 2)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 5)
+    .map(([amount]) => amount);
+  const amounts = Array.from(new Set([...STEPS.map((step) => step * scale), ...own])).sort((a, b) => a - b);
+  return { amounts, usual: own[0] ?? 5 * scale };
+}
+
+/** "5", but "0.50". */
+export const plainAmount = (amount: number) => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2));
+
 /** Reads "12.50", "12,50" and "1,250.00". Returns null when it is not an amount above zero. */
 export function parseAmount(text: string): number | null {
   const clean = text.replace(/\s/g, '');

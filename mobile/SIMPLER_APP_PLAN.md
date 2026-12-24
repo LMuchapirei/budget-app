@@ -42,7 +42,7 @@ Before this, a new entry needed an amount and a typed description, with category
 account, date and schedule all on the same screen.
 
 1. Tap **+** and the number pad opens straight away.
-2. Type the amount.
+2. Type the amount, or scroll or tap a quick amount.
 3. Tap an item: *Electricity*, *Groceries*, *Medical cover*, *Taxi*. It is saved.
 
 - Items you use most come first. Each one remembers its category and account,

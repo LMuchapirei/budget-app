@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Transaction } from '../types';
-import { parseAmount, quickItems, recentEntries } from './quickItems';
+import { parseAmount, plainAmount, quickAmounts, quickItems, recentEntries } from './quickItems';
 
 let n = 0;
 const tx = (description: string, date: string, over: Partial<Transaction> = {}): Transaction => ({
@@ -51,4 +51,17 @@ test('recent entries skip repeats', () => {
 test('amounts are read with either decimal mark', () => {
   assert.deepEqual(['12.50', '12,5', '1,250', '1,250.75', '.5', ' 7 '].map(parseAmount), [12.5, 12.5, 1250, 1250.75, 0.5, 7]);
   assert.deepEqual(['', '0', '-5', 'abc', '1.2.3', '1e5', '.'].map(parseAmount), Array(7).fill(null));
+});
+
+test('quick amounts suit the currency and include the ones used often', () => {
+  const currencyOf = (id?: string) => (id === 'rand' ? 'ZAR' : 'USD');
+  const often = (amount: number, ledgerId: string) => [1, 2, 3].map(() => tx('Tea', today, { amount, ledgerId }));
+  const list = [...often(1.75, 'cash'), ...often(45, 'rand'), tx('Sofa', today, { amount: 333 }), tx('Sofa', today, { amount: 333 })];
+  const usd = quickAmounts(list, 'expense', 'USD', currencyOf);
+  assert.deepEqual([usd.amounts.slice(0, 4), usd.usual], [[0.5, 1, 1.75, 2], 1.75]);
+  assert.ok(!usd.amounts.includes(45) && !usd.amounts.includes(333));
+  const zar = quickAmounts(list, 'expense', 'ZAR', currencyOf);
+  assert.deepEqual([zar.amounts.slice(0, 6), zar.usual], [[5, 10, 20, 30, 45, 50], 45]);
+  assert.equal(quickAmounts([], 'income', 'USD', currencyOf).usual, 50);
+  assert.deepEqual([5, 0.5, 1.75].map(plainAmount), ['5', '0.50', '1.75']);
 });

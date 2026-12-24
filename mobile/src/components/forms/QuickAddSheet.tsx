@@ -16,8 +16,9 @@ import { ALL_LEDGER_ID, useBudget } from '../../context/BudgetContext';
 import { useTheme } from '../../context/ThemeContext';
 import { colorFor, fonts } from '../../theme';
 import type { Transaction, TxType } from '../../types';
-import { parseAmount, quickItems, recentEntries } from '../../utils/quickItems';
+import { parseAmount, plainAmount, quickAmounts, quickItems, recentEntries } from '../../utils/quickItems';
 import { formatISODate } from '../../utils/recurring';
+import { AmountDial } from './AmountDial';
 
 /** What was typed so far, carried over to the full form. */
 export interface EntryDraft {
@@ -82,6 +83,18 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
     return own && own.currencyCode === ledger?.currencyCode ? own : ledger;
   };
 
+  const currencyCode = ledger?.currencyCode ?? 'USD';
+  const { amounts, usual } = useMemo(
+    () =>
+      quickAmounts(transactions, type, currencyCode, (id) => activeLedgers.find((l) => l.id === id)?.currencyCode),
+    [transactions, type, currencyCode, activeLedgers],
+  );
+
+  const changeAmount = (text: string) => {
+    setAmount(text);
+    setNeedsAmount(false);
+  };
+
   const save = (entry: Pick<Transaction, 'amount' | 'description' | 'category' | 'ledgerId'>) => {
     if (savedRef.current || !entry.ledgerId) return;
     savedRef.current = true;
@@ -139,16 +152,22 @@ function QuickAdd({ initialType, onClose, onSaved, onOpenForm, onTransfer, onImp
             ref={inputRef}
             accessibilityLabel="Amount"
             value={amount}
-            onChangeText={(text) => {
-              setAmount(text);
-              setNeedsAmount(false);
-            }}
+            onChangeText={changeAmount}
             placeholder="0.00"
             placeholderTextColor={colors.stone400}
             keyboardType="decimal-pad"
             style={styles.amountInput}
           />
         </View>
+        <AmountDial
+          // Starts over on the usual amount when the choices change.
+          key={`${type}-${currencyCode}`}
+          amounts={amounts}
+          startAt={usual}
+          value={parseAmount(amount)}
+          symbol={ledger?.currencySymbol ?? '$'}
+          onChange={(value) => changeAmount(plainAmount(value))}
+        />
         <Text style={[styles.hint, needsAmount && { color: colors.clay }]} accessibilityLiveRegion="polite">
           {needsAmount ? 'Type the amount first.' : 'Then tap what it was for. That saves it.'}
         </Text>
@@ -296,7 +315,7 @@ const createStyles = (colors: any) =>
       fontSize: 40,
       color: colors.ink,
     },
-    hint: { fontFamily: fonts.body, fontSize: 13, color: colors.stone500, marginTop: 8, marginBottom: 14 },
+    hint: { fontFamily: fonts.body, fontSize: 13, color: colors.stone500, marginTop: 10, marginBottom: 14 },
     scroll: { flexGrow: 0, flexShrink: 1 },
     scrollContent: { gap: 16, paddingBottom: 32 },
     accounts: { gap: 8 },

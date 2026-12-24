@@ -712,6 +712,7 @@ Expected: both phones show the same total. With app lock on, the update appears 
 4. Tap `Undo`. The entry and its effect on the balance are gone.
 5. With accounts in two currencies, choose the other account. The symbol changes and the entry goes there.
 6. Tap `+`, then an entry under `Same as last time`. It is saved again, dated today.
+7. Swipe the row of amounts. The one in the middle fills in as it moves, the row settles on it, and the keyboard closes. Tapping an amount does the same.
 
 ## Entry Sheet Keyboard
 
