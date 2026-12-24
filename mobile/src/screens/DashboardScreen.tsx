@@ -253,7 +253,7 @@ export function DashboardScreen({
     { id: 'transfer', label: 'Transfers' },
   ];
 
-  const moreButton = matching.length > entryLimit ? (
+  const moreButton = (classic || showAllEntries) && matching.length > entryLimit ? (
     <Pressable
       accessibilityRole="button"
       onPress={() => setEntryLimit(entryLimit + MORE_ENTRIES)}
