@@ -113,7 +113,7 @@ export function DataHandlingSheet({ visible, onClose }: DataHandlingSheetProps) 
           </View>
 
           <Text style={styles.intro}>
-            The Budget is a local-first app. Here is exactly what happens to the
+            Homwe is a local-first app. Here is exactly what happens to the
             information you enter.
           </Text>
 

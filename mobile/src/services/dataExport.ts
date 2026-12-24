@@ -21,10 +21,10 @@ const timestampSlug = () => {
 
 export async function exportBackupJson(): Promise<ExportResult & { photosLeftOut: number }> {
   const { content, photosLeftOut } = await buildBackup({ withPhotos: true });
-  const result = await shareExport(`the-budget-backup-${timestampSlug()}.json`, content, {
+  const result = await shareExport(`homwe-backup-${timestampSlug()}.json`, content, {
     mimeType: 'application/json',
     UTI: 'public.json',
-    dialogTitle: 'Save your Budget backup',
+    dialogTitle: 'Save your Homwe backup',
   });
   return { ...result, photosLeftOut };
 }
@@ -76,7 +76,7 @@ export async function exportTransactionsCsv(): Promise<ExportResult> {
     );
   }
 
-  return shareExport(`the-budget-transactions-${timestampSlug()}.csv`, lines.join('\r\n'), {
+  return shareExport(`homwe-transactions-${timestampSlug()}.csv`, lines.join('\r\n'), {
     mimeType: 'text/csv',
     UTI: 'public.comma-separated-values-text',
     dialogTitle: 'Save your transaction CSV',

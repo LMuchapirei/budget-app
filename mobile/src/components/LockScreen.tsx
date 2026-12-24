@@ -25,7 +25,7 @@ export function LockScreen() {
         <Lock size={32} color={colors.rust} />
       </View>
       <Text style={styles.title}>
-        The <Text style={styles.titleEm}>Budget</Text>
+        <Text style={styles.titleEm}>Homwe</Text>
       </Text>
       <Text style={styles.subtitle}>App is locked</Text>
 

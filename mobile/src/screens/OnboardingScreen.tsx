@@ -42,7 +42,7 @@ const SLIDES: Slide[] = [
     Icon: Wallet,
     eyebrow: 'Welcome',
     title: 'Take control of your money.',
-    body: 'The Budget keeps every transaction on your device, never on a server. No accounts, no trackers, no surprises.',
+    body: 'Homwe keeps every transaction on your device, never on a server. No accounts, no trackers, no surprises.',
   },
   {
     Icon: TrendingUp,

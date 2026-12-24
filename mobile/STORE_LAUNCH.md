@@ -1,6 +1,6 @@
 # Store Launch Checklist
 
-Everything that must be done — by you or by code — before submitting **The Budget** to the App Store and Play Store.
+Everything that must be done — by you or by code — before submitting **Homwe** to the App Store and Play Store.
 
 > Items already wired up in this branch are marked **[done]**. Items you must do manually are marked **[manual]**.
 

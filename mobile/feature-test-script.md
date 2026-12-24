@@ -689,7 +689,7 @@ Expected: allowing does not lock the app. Denying explains why the camera is nee
 ### Test Case 6: WhatsApp
 
 1. On A, open the budget, tap `Share this budget`, then `Send on WhatsApp or another app`, and send the file to B.
-2. On B, tap the file in the chat. Note whether The Budget is offered straight away.
+2. On B, tap the file in the chat. Note whether Homwe is offered straight away.
 3. If it is not, save the file, then use `Join a shared budget` > `Choose a file`.
 4. Join, then send B's update back and open it on A.
 5. Repeat step 2 with the app fully closed, with it open in the background, and with app lock on.
@@ -750,8 +750,8 @@ Do not keep using a shared budget on both phones after a restore: they count as 
 
 ## Email Sharing (Android)
 
-1. In Gmail, open a receipt. Press and hold the text, choose `Select all`, then `Share` and pick The Budget.
-2. Repeat, but look for The Budget directly in the text selection menu. It may be behind the three dots.
+1. In Gmail, open a receipt. Press and hold the text, choose `Select all`, then `Share` and pick Homwe.
+2. Repeat, but look for Homwe directly in the text selection menu. It may be behind the three dots.
 3. Try an income email, an unpaid bill and an advert.
 4. Repeat with the app closed, open in the background, and with app lock on.
 5. Reopen the app from recent apps afterwards.

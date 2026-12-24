@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "The Budget",
+    "name": "Homwe",
     "slug": "the-budget",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -107,7 +107,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow Budget to use Face ID to protect and unlock your journal."
+          "faceIDPermission": "Allow Homwe to use Face ID to protect and unlock your entries."
         }
       ],
       [
@@ -121,14 +121,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow The Budget to attach selected receipt or payment proof photos to bills.",
-          "cameraPermission": "Allow The Budget to scan shared budget codes and take receipt or payment proof photos."
+          "photosPermission": "Allow Homwe to attach selected receipt or payment proof photos to bills.",
+          "cameraPermission": "Allow Homwe to scan shared budget codes and take receipt or payment proof photos."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow The Budget to scan shared budget codes and take receipt or payment proof photos.",
+          "cameraPermission": "Allow Homwe to scan shared budget codes and take receipt or payment proof photos.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

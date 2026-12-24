@@ -133,7 +133,7 @@ export function RestoreSheet({ visible, onClose }: { visible: boolean; onClose: 
               <>
                 <Text style={styles.copy}>
                   Choose a file made with “Export full backup”. Its name starts with
-                  the-budget-backup. You will see what is in it before anything changes.
+                  homwe-backup, or the-budget-backup on older ones. You will see what is in it before anything changes.
                 </Text>
                 {button('Choose backup file', choose)}
               </>

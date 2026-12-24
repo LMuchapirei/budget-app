@@ -66,7 +66,7 @@ export function LockProvider({ children }: { children: React.ReactNode }) {
     try {
       isAuthenticating.current = true;
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Unlock Budget',
+        promptMessage: 'Unlock Homwe',
         fallbackLabel: 'Use Passcode',
       });
       

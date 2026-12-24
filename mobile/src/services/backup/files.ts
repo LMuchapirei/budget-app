@@ -18,7 +18,7 @@ export async function clearExports(): Promise<void> {
   const names = await FileSystem.readDirectoryAsync(root);
   await Promise.all(
     names
-      .filter((name) => /^the-budget-(backup|transactions)-.*\.(json|csv)$/.test(name))
+      .filter((name) => /^(the-budget|homwe)-(backup|transactions)-.*\.(json|csv)$/.test(name))
       .map((name) => FileSystem.deleteAsync(`${root}${name}`, { idempotent: true })),
   );
 }
@@ -45,7 +45,7 @@ export async function pickBackup(): Promise<string | null> {
   try {
     const info = await FileSystem.getInfoAsync(uri);
     if (!info.exists || info.size > MAX_BACKUP_BYTES) {
-      throw new BackupError('That file is not a backup from The Budget.');
+      throw new BackupError('That file is not a backup from Homwe.');
     }
     return await FileSystem.readAsStringAsync(uri);
   } finally {

@@ -139,7 +139,7 @@ export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaym
       if (permission !== 'granted') {
         setNotice(
           permission === 'blocked'
-            ? 'SMS access is turned off for The Budget. Turn it on in phone settings, or paste a message below.'
+            ? 'SMS access is turned off for Homwe. Turn it on in phone settings, or paste a message below.'
             : 'Without SMS access you can still paste a message below.',
         );
         return;
@@ -232,7 +232,7 @@ export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaym
         <View style={styles.panel}>
           <Text style={styles.panelTitle}>From your SMS messages</Text>
           <Text style={styles.copy}>
-            The Budget looks through your received SMS messages for payments, only when you tap the
+            Homwe looks through your received SMS messages for payments, only when you tap the
             button. This happens on your phone. Messages are never uploaded, saved or shared, and
             nothing is added until you confirm it.
           </Text>
@@ -248,7 +248,7 @@ export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaym
           Copy a payment SMS or email and paste it here. For several, leave an empty line between
           them.
           {canReceiveText
-            ? ' Quicker: in your email or messages app, select the text, then tap Share or the menu and choose The Budget.'
+            ? ' Quicker: in your email or messages app, select the text, then tap Share or the menu and choose Homwe.'
             : ''}
         </Text>
         <TextInput

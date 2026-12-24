@@ -74,6 +74,7 @@ export async function buildBackup({ withPhotos }: { withPhotos: boolean }): Prom
     content: JSON.stringify({
       schemaVersion: SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
+      // The app's original name. Existing backups carry it, so it must not change.
       app: { name: 'the-budget', platform: 'mobile' },
       data: {
         transactions,

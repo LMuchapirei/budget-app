@@ -75,7 +75,7 @@ export function Header({ view, setView, onOpenSearch }: HeaderProps) {
     <View style={styles.header}>
       <View style={styles.headerTitleRow}>
         <Text style={styles.title}>
-          The <Text style={styles.titleEm}>Budget</Text>
+          <Text style={styles.titleEm}>Homwe</Text>
         </Text>
         {onOpenSearch ? (
           <Pressable

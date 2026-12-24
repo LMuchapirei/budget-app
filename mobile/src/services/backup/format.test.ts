@@ -79,3 +79,7 @@ test('keeps the chosen navigation style, defaulting to top tabs', () => {
     parseBackup(file({ themePreferences: { preset: 'warm-cream', mode: 'system', accent: null, ...theme } })).data.themePreferences?.navStyle;
   assert.deepEqual([nav({ navStyle: 'bottom' }), nav({}), nav({ navStyle: 'sideways' })], ['bottom', 'top', 'top']);
 });
+
+test('backups made before the app was renamed still open', () => {
+  assert.equal(parseBackup(file({}, { app: { name: 'the-budget', platform: 'mobile' } })).data.transactions.length, 1);
+});

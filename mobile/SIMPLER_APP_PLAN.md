@@ -1,6 +1,6 @@
 # A simpler, more useful app
 
-Status: plan. Only step 0 is built.
+Status: steps 0 and 1 are built. The rest is a plan.
 
 **The idea:** adding something should take an amount and one tap. Everything
 else is optional, filled in for you, or found later. Everything stays on the
@@ -11,16 +11,17 @@ phone: no server, no sign-up.
 | Step | What | Why here |
 | --- | --- | --- |
 | 0 | "Ledger" becomes "Account" or "Home"; FBC example removed | Done |
-| 1 | New name | Needs a decision; cheap before launch, awkward after |
+| 1 | New name: Homwe | Done |
 | 2 | Quick add | The biggest cut in effort |
 | 3 | Details on an entry | Builds on the items from step 2 |
 | 4 | Calmer Home screen | Easier to judge once adding is quick |
 | 5 | Features others charge for | One at a time, starting with subscriptions |
 
-## 1. New name
+## 1. New name: Homwe
 
-One quick web search each, not a trademark check. Check both app stores and
-trademarks before committing.
+Chosen by the owner. Still to do: check both app stores and trademarks.
+
+Names considered, after one quick web search each:
 
 | Name | For | Against |
 | --- | --- | --- |

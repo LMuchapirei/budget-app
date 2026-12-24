@@ -52,7 +52,7 @@ const TITLES: Record<Step['name'], string> = {
 const SHOW_HINT =
   'Ask the other person to tap “Join a shared budget”, then “Scan a QR code”, and point their camera here.';
 const OPEN_HINT =
-  'They tap the file in the chat and open it with The Budget. If that is not offered, they save the file, tap “Join a shared budget” and choose it there.';
+  'They tap the file in the chat and open it with Homwe. If that is not offered, they save the file, tap “Join a shared budget” and choose it there.';
 const SEND_LABEL = 'Send on WhatsApp or another app';
 
 function joinNames(names: string[]) {
@@ -565,7 +565,7 @@ export function SharedBudgetSheet({
         return (
           <>
             <Text style={styles.copy}>
-              Got a budget file on WhatsApp? Tap it in the chat and open it with The Budget. If that
+              Got a budget file on WhatsApp? Tap it in the chat and open it with Homwe. If that
               is not offered, save the file and choose it here.
             </Text>
             {primary('Choose a file', openFile)}

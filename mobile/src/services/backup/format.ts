@@ -92,13 +92,13 @@ export function parseBackup(content: string): ParsedBackup {
   try {
     raw = JSON.parse(content);
   } catch {
-    throw new BackupError('That file is not a backup from The Budget.');
+    throw new BackupError('That file is not a backup from Homwe.');
   }
   if (!isObject(raw) || !isObject(raw.app) || raw.app.name !== 'the-budget' || !isObject(raw.data)) {
     throw new BackupError(
       isObject(raw) && raw.type === 'the-budget-shared-update'
         ? 'That is a shared budget file, not a backup. Open it with “Join a shared budget”.'
-        : 'That file is not a backup from The Budget.',
+        : 'That file is not a backup from Homwe.',
     );
   }
   if (typeof raw.schemaVersion !== 'number' || raw.schemaVersion > SCHEMA_VERSION) {
