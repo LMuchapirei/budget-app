@@ -152,6 +152,8 @@ export interface DerivedScheduledOccurrences {
   occurrences: ScheduledOccurrence[];
   autoConfirmTransactions: Transaction[];
   recordsToPersist: ScheduledOccurrenceRecord[];
+  /** Whether `recordsToPersist` differs from the records passed in. */
+  recordsChanged: boolean;
 }
 
 function scheduledOccurrenceId(sourceTransactionId: string, originalDueDate: string) {
@@ -196,8 +198,12 @@ export function deriveScheduledOccurrences(
   );
   const occurrences: ScheduledOccurrence[] = [];
   const autoConfirmTransactions: Transaction[] = [];
-  const recordsToPersist: ScheduledOccurrenceRecord[] = [...records];
-  const nextRecordIds = new Set(records.map((record) => record.id));
+  const nextRecords = new Map(recordMap);
+  let recordsChanged = false;
+  const saveRecord = (record: ScheduledOccurrenceRecord) => {
+    nextRecords.set(record.id, record);
+    recordsChanged = true;
+  };
 
   transactions
     .filter((transaction) => transaction.recurring && !transaction.generatedFromRecurringId)
@@ -215,6 +221,8 @@ export function deriveScheduledOccurrences(
         const id = scheduledOccurrenceId(source.id, occurrence.dueDate);
         const record = recordMap.get(id);
         const generated = generatedMap.get(id);
+        // Reminders leave a pending record behind, which settles nothing.
+        const unsettled = !record || record.status === 'pending';
 
         if (record?.status === 'skipped') {
           occurrences.push({
@@ -236,7 +244,7 @@ export function deriveScheduledOccurrences(
           return;
         }
 
-        if (!record && generated) {
+        if (unsettled && generated) {
           const generatedRecord: ScheduledOccurrenceRecord = {
             id,
             sourceTransactionId: source.id,
@@ -246,10 +254,7 @@ export function deriveScheduledOccurrences(
             confirmedTransactionId: generated.id,
             markedAt: new Date().toISOString(),
           };
-          if (!nextRecordIds.has(id)) {
-            recordsToPersist.push(generatedRecord);
-            nextRecordIds.add(id);
-          }
+          saveRecord(generatedRecord);
           occurrences.push({
             id,
             source,
@@ -269,7 +274,7 @@ export function deriveScheduledOccurrences(
           return;
         }
 
-        if (!record && schedule.postMode === 'auto' && occurrence.dueDate <= todayIso) {
+        if (unsettled && schedule.postMode === 'auto' && occurrence.dueDate <= todayIso) {
           const alreadySaved = isFirstPayment(source, occurrence.dueDate);
           const child: Transaction = alreadySaved ? source : {
             ...source,
@@ -290,10 +295,7 @@ export function deriveScheduledOccurrences(
             markedAt: new Date().toISOString(),
           };
           if (!alreadySaved) autoConfirmTransactions.push(child);
-          if (!nextRecordIds.has(id)) {
-            recordsToPersist.push(generatedRecord);
-            nextRecordIds.add(id);
-          }
+          saveRecord(generatedRecord);
           occurrences.push({
             id,
             source,
@@ -340,7 +342,8 @@ export function deriveScheduledOccurrences(
   return {
     occurrences: occurrences.sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
     autoConfirmTransactions,
-    recordsToPersist,
+    recordsToPersist: Array.from(nextRecords.values()),
+    recordsChanged,
   };
 }
 

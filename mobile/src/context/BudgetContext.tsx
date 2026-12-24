@@ -1521,16 +1521,16 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    if (derivedSchedule.recordsToPersist.length !== scheduledOccurrenceRecords.length) {
+    if (derivedSchedule.recordsChanged) {
       persistScheduledOccurrenceRecords(derivedSchedule.recordsToPersist);
     }
   }, [
     derivedSchedule.autoConfirmTransactions,
+    derivedSchedule.recordsChanged,
     derivedSchedule.recordsToPersist,
     loading,
     persistScheduledOccurrenceRecords,
     persistTransactions,
-    scheduledOccurrenceRecords.length,
     transactions,
   ]);
 
