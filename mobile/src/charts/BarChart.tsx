@@ -3,6 +3,7 @@ import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
 import { niceScale } from '../utils/chartData';
+import { pressedIndex } from './pressPosition';
 
 interface BarDatum {
   label: string;
@@ -52,9 +53,9 @@ export function BarChart({
         const by = nativeEvent.actionName === 'increment' ? 1 : -1;
         onSelect(Math.min(data.length - 1, Math.max(0, selected + by)));
       }}
-      onPress={({ nativeEvent }) => {
-        const index = Math.floor((nativeEvent.locationX - PADDING.left) / groupW);
-        onSelect(Math.min(data.length - 1, Math.max(0, index)));
+      onPress={(event) => {
+        const index = pressedIndex(event, PADDING.left, groupW, data.length, 'within');
+        if (index !== null) onSelect(index);
       }}
     >
       <Svg width={width} height={height} pointerEvents="none">

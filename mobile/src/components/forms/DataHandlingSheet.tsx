@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Globe,
   Image as ImageIcon,
+  MessageSquareText,
   QrCode,
   ShieldCheck,
   Smartphone,
@@ -50,6 +51,11 @@ const SECTIONS: DataSection[] = [
     Icon: ImageIcon,
     title: 'Receipt photos',
     body: 'Photos you attach as bill payment proof are saved inside the app\'s document directory on this device. They are never uploaded.',
+  },
+  {
+    Icon: MessageSquareText,
+    title: 'SMS messages',
+    body: 'On Android you can let the app look for payments in your SMS messages. It reads them only when you tap the button, and only on this phone. Messages are never uploaded, saved or shared, only the payments you choose to add are kept. The permission can be turned off at any time.',
   },
   {
     Icon: Globe,

@@ -285,6 +285,8 @@ export interface Transaction {
   transferPairId?: string;
   transferDirection?: TransferDirection;
   transferCounterpartLedgerId?: string;
+  /** Fingerprint of the message this came from, so it is not added twice. */
+  importKey?: string;
 }
 
 export interface TransferDraft {

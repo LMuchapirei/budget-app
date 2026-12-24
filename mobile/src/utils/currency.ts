@@ -3,6 +3,7 @@ import type { ReportingCurrency } from '../types';
 export const REPORTING_CURRENCY_OPTIONS = [
   { code: 'USD', symbol: '$' },
   { code: 'ZAR', symbol: 'R' },
+  { code: 'ZWG', symbol: 'ZiG ' },
   { code: 'ZWL', symbol: 'Z$' },
   { code: 'EUR', symbol: '\u20ac' },
   { code: 'GBP', symbol: '\u00a3' },

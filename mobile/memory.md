@@ -122,6 +122,19 @@ Last updated: 2026-05-03
 - `Budget.amount` on a shared budget is the shared cap in the shared currency, not the reporting currency.
 - Peer spending counts in `budgetProgress` only. It never enters `transactions`.
 
+## Graphs
+
+- Calculations live in `src/utils/chartData.ts` and are tested; chart components only draw.
+- Dates are local. Never use `toISOString()` for a calendar day: east of UTC it gives the day before. Use `formatISODate`.
+- Comparisons use `comparisonRange`: the same days of the month before.
+- Income bars are hollow and spending solid because the theme's green and red look alike with red-green colour blindness.
+
+## Payment import
+
+- `src/utils/paymentMessages.ts` reads a payment from SMS or email text. It prefers missing one to inventing one.
+- `modules/sms-inbox` is a local Android-only Expo module; `src/services/smsInbox.ts` wraps it and asks for permission.
+- Message text is never saved. `Transaction.importKey` is a fingerprint used to avoid adding the same message twice.
+
 ## Known Follow-Ups
 
 - Clean remaining encoded text artifacts in older screens if they appear in the UI.

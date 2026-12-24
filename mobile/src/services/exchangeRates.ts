@@ -80,8 +80,9 @@ export function convertExchangeAmount(
 
   const fromRate = from === cache.baseCurrency ? 1 : cache.rates[from];
   const toRate = to === cache.baseCurrency ? 1 : cache.rates[to];
-  if (Number(fromRate) <= 0 || Number(toRate) <= 0) {
-    return { amount: 0, converted: false, missingCurrencyCode: from };
+  // Written this way round so a missing rate (NaN) is caught too.
+  if (!(Number(fromRate) > 0 && Number(toRate) > 0)) {
+    return { amount: 0, converted: false, missingCurrencyCode: Number(fromRate) > 0 ? to : from };
   }
 
   return {

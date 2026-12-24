@@ -43,7 +43,7 @@ import {
   DMSans_500Medium,
   DMSans_600SemiBold,
 } from '@expo-google-fonts/dm-sans';
-import { ArrowLeftRight, Plus, X } from 'lucide-react-native';
+import { ArrowLeftRight, MessageSquareText, Plus, X } from 'lucide-react-native';
 
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { BudgetProvider, useBudget } from './context/BudgetContext';
@@ -58,10 +58,12 @@ import { ReportsScreen } from './screens/ReportsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TransactionForm } from './components/forms/TransactionForm';
 import { TransferForm } from './components/forms/TransferForm';
+import { ImportPaymentsSheet } from './components/forms/ImportPaymentsSheet';
 import { QuickActionsSheet } from './components/forms/QuickActionsSheet';
 import { LockScreen } from './components/LockScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { OnboardingProvider } from './context/OnboardingContext';
+import { canReadSms } from './services/smsInbox';
 import { storage } from './services/storage';
 import { useOpenedUpdate } from './components/sharing/useOpenedUpdate';
 
@@ -77,6 +79,7 @@ function Layout() {
   const [showTransferForm, setShowTransferForm] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [editingTransferPairId, setEditingTransferPairId] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
   const [showQuickActions, setShowQuickActions] = useState(false);
   const [quickActionInitialType, setQuickActionInitialType] =
     useState<'expense' | 'income' | null>(null);
@@ -109,7 +112,7 @@ function Layout() {
 
   // An opened update waits for any form in progress to be closed first.
   const { update, clearUpdate } = useOpenedUpdate();
-  const formOpen = showForm || showCreateMenu || showTransferForm || showQuickActions;
+  const formOpen = showForm || showCreateMenu || showTransferForm || showQuickActions || showImport;
   const openedUpdate = formOpen ? null : update;
   useEffect(() => {
     if (openedUpdate) setView('dashboard');
@@ -245,6 +248,25 @@ function Layout() {
                 </Text>
               </View>
             </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setShowCreateMenu(false);
+                setShowImport(true);
+              }}
+              style={({ pressed }) => [styles.menuOption, pressed && { opacity: 0.85 }]}
+            >
+              <View style={styles.menuIcon}>
+                <MessageSquareText size={18} color={colors.rust} />
+              </View>
+              <View style={styles.menuCopy}>
+                <Text style={styles.menuOptionTitle}>Import payments</Text>
+                <Text style={styles.menuOptionMeta}>
+                  {canReadSms ? 'Find them in your SMS, or paste a message.' : 'Paste a payment SMS or email.'}
+                </Text>
+              </View>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -283,6 +305,8 @@ function Layout() {
           else openTransactionForm(t);
         }}
       />
+
+      <ImportPaymentsSheet visible={showImport} onClose={() => setShowImport(false)} />
 
       <TransferForm
         visible={showTransferForm}

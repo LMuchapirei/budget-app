@@ -131,6 +131,8 @@ interface BudgetContextValue {
   ledgerTransactionCount: (id: string) => number;
   ledgerOpeningBalance: (id: string) => number;
   addTransaction: (t: Omit<Transaction, 'id'>) => void;
+  /** Add several at once. Calling addTransaction in a loop would keep only the last. */
+  addTransactions: (items: Omit<Transaction, 'id'>[]) => void;
   updateTransaction: (t: Transaction) => void;
   removeTransaction: (id: string) => void;
   addTransfer: (draft: TransferDraft) => void;
@@ -546,8 +548,9 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       ledgerCurrencyCodes.every((code) =>
         canConvertCurrency(fxRates, code, reportingCurrency.code),
       );
-    const hasFreshCache =
-      hasUsableCache && isExchangeRateCacheFresh(fxRates, reportingCurrency.code);
+    // Fresh rates that lack a currency still count as fresh. Fetching again
+    // would return the same list, and repeat for ever.
+    const hasFreshCache = isExchangeRateCacheFresh(fxRates, reportingCurrency.code);
 
     if (hasFreshCache) {
       setFxStatus('ready');
@@ -679,6 +682,11 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
       (activeLedgerId === ALL_LEDGER_ID ? DEFAULT_LEDGER_ID : activeLedgerId);
     const next = [{ ...t, ledgerId, id: Date.now().toString() }, ...transactions];
     persistTransactions(next);
+  };
+
+  const addTransactions = (items: Omit<Transaction, 'id'>[]) => {
+    const now = Date.now();
+    persistTransactions([...items.map((t, i) => ({ ...t, id: `${now}-${i}` })), ...transactions]);
   };
 
   const cleanupScheduledRecordsForSource = useCallback(
@@ -1940,6 +1948,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         ledgerTransactionCount,
         ledgerOpeningBalance,
         addTransaction,
+        addTransactions,
         updateTransaction,
         removeTransaction,
         addTransfer,

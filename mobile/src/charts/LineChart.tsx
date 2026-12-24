@@ -3,6 +3,7 @@ import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
 import { fonts } from '../theme';
 import { niceScale } from '../utils/chartData';
+import { pressedIndex } from './pressPosition';
 
 export interface LineSeries {
   /** Null leaves a gap, for days that have not happened or do not exist. */
@@ -73,9 +74,9 @@ export function LineChart({
         const by = nativeEvent.actionName === 'increment' ? 1 : -1;
         onSelect(Math.min(n - 1, Math.max(0, selected + by)));
       }}
-      onPress={({ nativeEvent }) => {
-        const index = Math.round(((nativeEvent.locationX - PADDING.left) / innerW) * (n - 1));
-        onSelect(Math.min(n - 1, Math.max(0, index)));
+      onPress={(event) => {
+        const index = pressedIndex(event, PADDING.left, innerW / Math.max(1, n - 1), n, 'nearest');
+        if (index !== null) onSelect(index);
       }}
     >
       <Svg width={width} height={height} pointerEvents="none">

@@ -21,6 +21,8 @@ This document is the living test script for feature work in the mobile budget ap
 | Recurring engine controls | In progress | Confirm inbox, skip, postpone, pause/resume, auto-post | Wave 2 #4 |
 | Bill payment evidence | In progress | Receipt photo, pasted alert, reference proof | Bills proof layer |
 | Shared budgets | In progress | WhatsApp, QR, two-way sync, remove, leave | No server, needs two phones |
+| Graphs | In progress | Spending pace, earned and spent, 12-month projection | Tap a graph to read values |
+| Payment import | In progress | Android SMS, pasted SMS or email | Needs a real SMS inbox |
 
 ## Account Transfers
 
@@ -692,6 +694,37 @@ Expected: allowing does not lock the app. Denying explains why the camera is nee
 6. On Android, open an update, close the app from recent apps, and open it again.
 
 Expected: both phones show the same total. With app lock on, the update appears after unlocking. In step 6 the old update does not pop up again.
+
+## Graphs
+
+1. On `Ledger`, compare `Spending pace` with the same days last month. Tap the graph: the text above it changes to that day.
+2. On `Reports`, tap each month in `Earned and spent`. A month without entries is shown empty, not skipped.
+3. On `Projections`, check that the graph starts at your real total balance.
+4. Check that entries dated the 1st and the last day of a month land in the right month.
+
+## Payment Import
+
+### Test Case 1: Android SMS
+
+1. Tap `+`, then `Import payments`, then `Find payments in my SMS`. Allow SMS access.
+2. Compare the list with your real messages. Note anything missed, misread, or that is not a payment.
+3. Untick one, edit the category of another, and add the rest.
+4. Import again.
+
+Expected: only ticked payments are added, and the second time they are marked `Already added from this message` and unticked. With app lock on, the permission prompt does not lock the app.
+
+If Android refuses SMS access for an app installed outside the Play Store, open phone settings, the app's info page, the three-dot menu, then `Allow restricted settings`.
+
+### Test Case 2: Deny Access
+
+Deny SMS access. Expected: the app explains, and pasting still works.
+
+### Test Case 3: Paste, On iPhone And Android
+
+1. Copy a payment SMS, open `Import payments`, and paste it.
+2. Repeat with a payment email, and with two messages separated by an empty line.
+
+Expected: iPhone shows only the paste option. Amount, name and direction are right.
 
 ## Upcoming Feature Test Sections
 
