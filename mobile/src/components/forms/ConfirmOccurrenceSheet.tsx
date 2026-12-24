@@ -370,7 +370,7 @@ export function ConfirmOccurrenceSheet({
                   <View style={styles.detectedPanel}>
                     <Text style={styles.detectedTitle}>Insights</Text>
                     <View style={styles.detectedChips}>
-                      {(parsedProofPreview.insights ?? []).slice(0, 6).map((insight) => (
+                      {(parsedProofPreview.insights ?? []).slice(0, 8).map((insight) => (
                         <Text
                           key={insight.id}
                           style={[
@@ -385,6 +385,9 @@ export function ConfirmOccurrenceSheet({
                         </Text>
                       ))}
                     </View>
+                    {parsedProofPreview.insights?.some((i) => i.type === 'token') ? (
+                      <Text style={styles.detectedNote}>The units, token and meter number go into the electricity entry.</Text>
+                    ) : null}
                   </View>
                 ) : null}
                 <View style={styles.proofInline}>
@@ -640,6 +643,7 @@ const createStyles = (colors: any) =>
       textTransform: 'uppercase',
       letterSpacing: 0.7,
     },
+    detectedNote: { fontFamily: fonts.body, fontSize: 12, lineHeight: 17, color: colors.stone500 },
     detectedChips: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -650,7 +654,8 @@ const createStyles = (colors: any) =>
       fontSize: 11,
       color: colors.rust,
       backgroundColor: colors.chip,
-      borderRadius: 999,
+      borderRadius: 10,
+      overflow: 'hidden',
       paddingHorizontal: 9,
       paddingVertical: 4,
     },

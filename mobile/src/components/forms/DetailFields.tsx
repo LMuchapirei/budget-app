@@ -17,15 +17,19 @@ interface DetailFieldsProps {
   onChange: (key: string, value: string) => void;
   onAdd: (key: string) => void;
   onRemove: (key: string) => void;
+  /** Set for electricity: reads a pasted message, and says whether it found a token. */
+  onPasteMessage?: (text: string) => boolean;
 }
 
 /** The few boxes that suit this kind of entry, and any the person adds. All can stay empty. */
-export function DetailFields({ fields, values, hints, onChange, onAdd, onRemove }: DetailFieldsProps) {
+export function DetailFields({ fields, values, hints, onChange, onAdd, onRemove, onPasteMessage }: DetailFieldsProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState('');
   const newKey = ownFieldKey(label, fields);
+  const [message, setMessage] = useState('');
+  const [notRead, setNotRead] = useState(false);
   const add = () => {
     if (!newKey) return;
     onAdd(newKey);
@@ -67,6 +71,25 @@ export function DetailFields({ fields, values, hints, onChange, onAdd, onRemove 
   return (
     <View style={styles.panel}>
       <Text style={styles.heading}>Details, if you have them</Text>
+      {onPasteMessage ? (
+        <View style={{ gap: 6 }}>
+          <TextInput
+            accessibilityLabel="Paste the token message"
+            value={message}
+            onChangeText={(text) => {
+              const read = onPasteMessage(text);
+              setMessage(read ? '' : text);
+              // Typing a few letters is not a failed paste.
+              setNotRead(!read && text.trim().length > 20);
+            }}
+            placeholder="Paste the token SMS here to fill these in"
+            placeholderTextColor={colors.stone400}
+            multiline
+            style={styles.paste}
+          />
+          {notRead ? <Text style={styles.pasteNote}>No 20-digit token found in that message.</Text> : null}
+        </View>
+      ) : null}
       {fields.map(({ key, label: name, numeric }) => (
         <Field key={key} label={name}>
           <View style={styles.adder}>
@@ -190,6 +213,19 @@ const createStyles = (colors: any) =>
     },
     adder: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     addLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44 },
+    paste: {
+      minHeight: 48,
+      maxHeight: 110,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: colors.stone400,
+      fontFamily: fonts.body,
+      fontSize: 14,
+      color: colors.ink,
+    },
+    pasteNote: { fontFamily: fonts.body, fontSize: 13, color: colors.clay },
     heading: { fontFamily: fonts.displayMedium, fontSize: 15, color: colors.ink },
     input: {
       fontFamily: fonts.body,

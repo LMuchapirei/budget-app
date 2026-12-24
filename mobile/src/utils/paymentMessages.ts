@@ -1,4 +1,5 @@
 import type { Transaction, TxType } from '../types';
+import { electricityDetails, parseElectricityMessage } from './electricityMessage';
 import { formatISODate } from './recurring';
 
 /** A payment found in the text of an SMS or email. */
@@ -10,6 +11,8 @@ export interface ParsedPayment {
   description: string;
   /** Date written in the message, if there is one we can trust. */
   date?: string;
+  /** Units, token and meter number from an electricity message. */
+  details?: Record<string, string>;
 }
 
 const CURRENCIES: Record<string, string> = {
@@ -225,6 +228,17 @@ const looksLikeEmail = (text: string) =>
 export function parsePaymentMessage(text: string, today: string): ParsedPayment | null {
   const clean = text.replace(/[\u200b-\u200f\u202a-\u202e]/g, '').replace(/\u00a0/g, ' ').trim();
   if (clean.length < 8 || clean.length > 100000) return null;
+  const electricity = parseElectricityMessage(clean);
+  if (electricity?.total) {
+    return {
+      type: 'expense',
+      amount: electricity.total,
+      currencyCode: electricity.currencyCode,
+      description: 'Electricity',
+      date: findDate(clean, today),
+      details: electricityDetails(electricity),
+    };
+  }
   if (looksLikeEmail(clean)) return emailPayment(clean, today);
   if (NOT_A_PAYMENT.test(clean)) return null;
   const type = findDirection(clean);
@@ -286,6 +300,30 @@ export function findDuplicate(
       Math.abs(day(t.date) - day(payment.date)) <= 1,
   );
   return similar ? 'similar' : null;
+}
+
+/**
+ * One electricity top-up often brings two messages: the wallet's, and the one
+ * with the token. Returns the wallet ones, so it is not added twice.
+ */
+export function walletCopies<
+  T extends { type: TxType; amount: number; currencyCode?: string; date: string; details?: Record<string, string> },
+>(found: T[]): Set<T> {
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86400000;
+  const copies = new Set<T>();
+  for (const token of found.filter((c) => c.details)) {
+    const copy = found.find(
+      (c) =>
+        !c.details &&
+        !copies.has(c) &&
+        c.type === token.type &&
+        Math.abs(c.amount - token.amount) < 0.005 &&
+        (!c.currencyCode || !token.currencyCode || c.currencyCode === token.currencyCode) &&
+        Math.abs(day(c.date) - day(token.date)) <= 1,
+    );
+    if (copy) copies.add(copy);
+  }
+  return copies;
 }
 
 /** Identifies a message without keeping its text. */

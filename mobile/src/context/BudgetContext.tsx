@@ -60,7 +60,8 @@ import {
   requestScheduledNotificationPermission as requestDeviceScheduledNotificationPermission,
   scheduleOccurrenceReminder,
 } from '../services/scheduledNotifications';
-import { forNextPayment } from '../utils/entryDetails';
+import { electricityDetails, parseElectricityMessage } from '../utils/electricityMessage';
+import { cleanDetails, forNextPayment } from '../utils/entryDetails';
 import { clearEvidenceFiles, deleteEvidenceFile } from '../services/paymentEvidenceFiles';
 import { paymentEvidenceId } from '../utils/paymentEvidence';
 import { clearUpdateFiles } from '../services/sharedBudgets/files';
@@ -1557,6 +1558,16 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
     [paymentEvidence],
   );
 
+  /** Units, token and meter number from electricity messages kept as proof of a payment. */
+  const detailsFromProof = (entry: Transaction, proofs: { rawText?: string }[]): Transaction => {
+    const read = proofs
+      .map(({ rawText }) => (rawText ? parseElectricityMessage(rawText) : null))
+      .find(Boolean);
+    if (!read) return entry;
+    const details = cleanDetails(entry, { ...entry.details, ...electricityDetails(read) });
+    return details ? { ...entry, details } : entry;
+  };
+
   const addPaymentEvidence = useCallback(
     (occurrenceId: string, evidence: PaymentEvidenceDraft) => {
       const next: PaymentEvidence = {
@@ -1567,8 +1578,15 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         confidence: evidence.confidence ?? 'manual',
       };
       persistPaymentEvidence([next, ...paymentEvidence]);
+
+      // Proof added after paying still fills in the entry.
+      const paidId = scheduledOccurrenceRecords.find((r) => r.id === occurrenceId)?.confirmedTransactionId;
+      const paidEntry = transactions.find((t) => t.id === paidId);
+      if (!paidEntry || paidEntry.details?.token) return;
+      const filled = detailsFromProof(paidEntry, [evidence]);
+      if (filled !== paidEntry) persistTransactions(transactions.map((t) => (t.id === paidId ? filled : t)));
     },
-    [paymentEvidence, persistPaymentEvidence],
+    [paymentEvidence, persistPaymentEvidence, persistTransactions, scheduledOccurrenceRecords, transactions],
   );
 
   const removePaymentEvidence = useCallback(
@@ -1609,7 +1627,7 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
         date: effectiveDueDate,
       };
       const alreadySaved = isFirstPayment(source, originalDueDate);
-      const confirmedTransaction: Transaction = alreadySaved
+      const entry: Transaction = alreadySaved
         ? {
             ...paid,
             note: override?.notes ?? source.note,
@@ -1630,6 +1648,11 @@ export function BudgetProvider({ children }: { children: React.ReactNode }) {
             ...forNextPayment(source),
             note: override?.notes,
           };
+
+      const confirmedTransaction = detailsFromProof(entry, [
+        ...(override?.evidence ?? []),
+        ...paymentEvidence.filter((evidence) => evidence.occurrenceId === id),
+      ]);
 
       persistTransactions(
         alreadySaved

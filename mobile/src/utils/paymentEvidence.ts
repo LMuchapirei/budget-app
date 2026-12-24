@@ -7,6 +7,8 @@ import type {
   PaymentEvidenceType,
 } from '../types';
 
+import { parseElectricityMessage } from './electricityMessage';
+
 export interface PaymentEvidenceAnalysisContext {
   expectedAmount?: number;
   expectedMerchant?: string;
@@ -61,6 +63,10 @@ const successStatusKeywords = [
   'debited',
   'credited',
 ];
+
+/** Written straight before an amount, these say what it is. */
+const TOTAL_LABEL = /\b(?<!sub[- ]?)(?:total(?: (?:amt|amount|paid))?|amount paid|tendered)\W*$/i;
+const PART_LABEL = /\b(?:sub-?total|energy|debt|arrears|rea|vat|tax|levy|discount|delivery)\W*$/i;
 
 export function paymentEvidenceId() {
   return `evidence-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -119,6 +125,7 @@ export function analyzePaymentEvidenceText(
 ): Partial<PaymentEvidenceDraft> {
   const clean = rawText.trim();
   const amountCandidates = findAmountCandidates(clean, context.currencyCode);
+  const electricity = parseElectricityMessage(clean);
   const paidAmount = pickAmountCandidate(amountCandidates, context.expectedAmount);
   const balanceAmount = amountCandidates.find((candidate) =>
     hasKeyword(candidate.before + candidate.after, balanceKeywords),
@@ -129,7 +136,9 @@ export function analyzePaymentEvidenceText(
   const reference = clean.match(REFERENCE_PATTERN)?.[1];
   const accountHint = clean.match(ACCOUNT_PATTERN)?.[1];
   const paidAt = parseEvidenceDate(clean);
-  const merchant = detectMerchant(clean, context.expectedMerchant, paidAmount);
+  const aboutElectricity =
+    electricity && /electric|zesa|eskom|power/i.test(context.expectedMerchant ?? '') ? context.expectedMerchant : undefined;
+  const merchant = aboutElectricity ?? detectMerchant(clean, context.expectedMerchant, paidAmount);
   const channel = detectChannel(clean);
   const status = detectPaymentStatus(clean);
   const currencyCode = paidAmount?.currencyCode ?? currencyFromText(clean) ?? context.currencyCode;
@@ -137,6 +146,13 @@ export function analyzePaymentEvidenceText(
   const insights: PaymentEvidenceInsight[] = [];
   if (paidAmount) {
     insights.push(makeInsight('paid_amount', 'Paid amount', formatAmountValue(paidAmount.amount, currencyCode), amountConfidence(paidAmount, context.expectedAmount), paidAmount.sourceText));
+  }
+  if (electricity) {
+    if (electricity.units) {
+      insights.push(makeInsight('units', 'Units', `${electricity.units} kWh`, 'medium', electricity.units));
+    }
+    insights.push(makeInsight('token', 'Token', electricity.token, 'medium', electricity.token));
+    if (electricity.meter) insights.push(makeInsight('meter', 'Meter', electricity.meter, 'medium', electricity.meter));
   }
   if (balanceAmount && balanceAmount !== paidAmount) {
     insights.push(makeInsight('balance_amount', 'Balance', formatAmountValue(balanceAmount.amount, balanceAmount.currencyCode ?? currencyCode), 'medium', balanceAmount.sourceText));
@@ -162,7 +178,8 @@ export function analyzePaymentEvidenceText(
   if (paidAt) {
     insights.push(makeInsight('paid_date', 'Paid date', formatEvidenceDate(paidAt), dateConfidence(paidAt, context.expectedDate), paidAt));
   }
-  if (currencyCode) {
+  // The amount already says which currency.
+  if (currencyCode && !paidAmount) {
     insights.push(makeInsight('currency', 'Currency', currencyCode, 'medium', currencyCode));
   }
 
@@ -171,6 +188,8 @@ export function analyzePaymentEvidenceText(
     merchant,
     paidAt,
     status: status?.label,
+    // Amounts in two currencies cannot be compared, so they say nothing either way.
+    sameCurrency: currencyCode === context.currencyCode,
     context,
   });
   insights.push(makeInsight('match_quality', 'Match', match.label, match.confidence, clean.slice(0, 80)));
@@ -297,7 +316,10 @@ function pickAmountCandidate(candidates: AmountCandidate[], expectedAmount?: num
 
 function scoreAmountCandidate(candidate: AmountCandidate, expectedAmount?: number) {
   const context = `${candidate.before} ${candidate.after}`;
+  const label = candidate.before.slice(candidate.before.lastIndexOf('\n') + 1);
   let score = 0;
+  if (TOTAL_LABEL.test(label)) score += 12;
+  if (PART_LABEL.test(label)) score -= 12;
   if (hasKeyword(context, paidKeywords)) score += 8;
   if (hasKeyword(context, balanceKeywords)) score -= 7;
   if (hasKeyword(context, feeKeywords)) score -= 5;
@@ -373,16 +395,18 @@ function matchQuality({
   merchant,
   paidAt,
   status,
+  sameCurrency,
   context,
 }: {
   paidAmount?: number;
   merchant?: string;
   paidAt?: string;
   status?: string;
+  sameCurrency: boolean;
   context: PaymentEvidenceAnalysisContext;
 }) {
   let score = 0;
-  if (paidAmount != null && context.expectedAmount != null) {
+  if (sameCurrency && paidAmount != null && context.expectedAmount != null) {
     const diff = Math.abs(paidAmount - context.expectedAmount);
     score += diff <= 0.01 ? 3 : diff / Math.max(context.expectedAmount, 1) <= 0.05 ? 2 : -1;
   }

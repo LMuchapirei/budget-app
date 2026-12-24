@@ -27,7 +27,9 @@ import {
   parsePaymentMessage,
   splitPastedMessages,
   suggestCategory,
+  walletCopies,
 } from '../../utils/paymentMessages';
+import { cleanDetails } from '../../utils/entryDetails';
 import { formatDisplayDate, formatISODate } from '../../utils/recurring';
 import { createLookStyles } from '../../lookStyles';
 
@@ -42,6 +44,7 @@ interface Candidate {
   ledgerId?: string;
   selected: boolean;
   duplicate: DuplicateReason;
+  details?: Record<string, string>;
   message: string;
   sender?: string;
 }
@@ -128,6 +131,12 @@ export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaym
         sender,
       });
     }
+    const repeats = walletCopies(found);
+    for (const candidate of found) {
+      if (candidate.duplicate || !repeats.has(candidate)) continue;
+      candidate.duplicate = 'similar';
+      candidate.selected = false;
+    }
     return found;
   };
 
@@ -179,7 +188,7 @@ export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaym
 
   const save = () => {
     addTransactions(
-      ready.map(({ type, amount, description, category, date, ledgerId, importKey }) => ({
+      ready.map(({ type, amount, description, category, date, ledgerId, importKey, details }) => ({
         type,
         amount,
         description: description.trim(),
@@ -188,6 +197,7 @@ export function ImportPaymentsSheet({ visible, sharedText, onClose }: ImportPaym
         ledgerId,
         importKey,
         recurring: false,
+        details: details && cleanDetails({ type, description, category }, details),
       })),
     );
     onClose();

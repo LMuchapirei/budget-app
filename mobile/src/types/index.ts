@@ -167,6 +167,9 @@ export type PaymentEvidenceInsightType =
   | 'payment_channel'
   | 'paid_date'
   | 'currency'
+  | 'units'
+  | 'token'
+  | 'meter'
   | 'match_quality';
 
 export type PaymentEvidenceInsightConfidence = 'low' | 'medium' | 'high';

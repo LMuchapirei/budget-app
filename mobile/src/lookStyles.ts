@@ -5,6 +5,8 @@ import { fonts } from './theme';
 type AnyStyle = Record<string, any>;
 
 const TAPPABLE = /(chip|tab|btn|button|segment|secondaryAction|proofAdd)$/i;
+/** Labels that only look like buttons. */
+const NOT_TAPPABLE = /^(detected|status|insight)/i;
 const FIGURE = /(value|amount|percent|figure|money|delta|sign|input)/i;
 
 /** One style in the modern look: plain labels, readable sizes, buttons big enough to tap. */
@@ -25,7 +27,7 @@ export function modernStyle(name: string, style: AnyStyle): AnyStyle {
     if (typeof next.lineHeight === 'number') {
       next.lineHeight = Math.max(next.lineHeight, Math.round(next.fontSize * 1.35));
     }
-  } else if (TAPPABLE.test(name) && next.height === undefined) {
+  } else if (TAPPABLE.test(name) && !NOT_TAPPABLE.test(name) && next.height === undefined) {
     next.minHeight = Math.max(44, next.minHeight ?? 0);
     if (next.flexDirection === 'row') {
       next.alignItems ??= 'center';

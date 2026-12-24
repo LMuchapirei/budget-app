@@ -23,7 +23,8 @@ import { Field, AddCategorySheet } from './AddCategorySheet';
 import { DatePickerSheet } from './DatePickerSheet';
 import { DetailFields, NoteAndPhoto } from './DetailFields';
 import { deleteEvidenceFile } from '../../services/paymentEvidenceFiles';
-import { cleanDetails, fieldsOf, isOwnField, lastingDetails, rememberedFields, reminders } from '../../utils/entryDetails';
+import { electricityDetails, parseElectricityMessage } from '../../utils/electricityMessage';
+import { cleanDetails, detailKind, fieldsOf, isOwnField, lastingDetails, rememberedFields, reminders } from '../../utils/entryDetails';
 import type { EntryDraft } from './QuickAddSheet';
 import { parseAmount } from '../../utils/quickItems';
 import { createLookStyles } from '../../lookStyles';
@@ -360,6 +361,20 @@ export function TransactionForm({ onClose, transaction, draft }: TransactionForm
             fields={fields}
             values={shownDetails}
             hints={reminders(described, others)}
+            onPasteMessage={
+              detailKind(described) === 'electricity'
+                ? (text) => {
+                    const read = parseElectricityMessage(text);
+                    if (!read) return false;
+                    setDetails({ ...details, ...electricityDetails(read) });
+                    // Never swaps an amount someone typed, or one in another currency.
+                    if (!amount && read.total && (!read.currencyCode || read.currencyCode === selectedLedger?.currencyCode)) {
+                      setAmount(String(read.total));
+                    }
+                    return true;
+                  }
+                : undefined
+            }
             onChange={(key, value) => setDetails({ ...details, [key]: value })}
             onAdd={(key) => {
               setRemovedFields(removedFields.filter((k) => k !== key));

@@ -13,7 +13,7 @@ phone: no server, no sign-up.
 | 0 | "Ledger" becomes "Account" or "Home"; FBC example removed | Done |
 | 1 | New name: Homwe | Done |
 | 2 | Quick add | Done. Not yet tested on a phone |
-| 3 | Details on an entry | Done, except filling them in from SMS |
+| 3 | Details on an entry | Done, including from electricity token SMS |
 | 4 | Calmer Home screen | Done. See `UX_AUDIT.md` |
 | 5 | Features others charge for | One at a time, starting with subscriptions |
 

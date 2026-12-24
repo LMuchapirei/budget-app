@@ -713,7 +713,8 @@ Expected: both phones show the same total. With app lock on, the update appears 
 5. Give a recurring `Medical cover` a member number. Tap it in `Bills`: the number is shown.
 6. Add `Doctor` in `Health`. The member number is there already. Fill in what the cover paid: the entry shows the total and your share.
 7. On any entry, tap `Add a field`, name it and fill it in. The next entry with the same name offers it, showing last time's answer.
-8. Start adding a photo, then press the back button. Nothing is saved.
+8. Start adding a photo, then press the back button.
+   Also: paste an electricity token SMS into the form, into payment proof, and through `Import payments`. Units, token and meter number are filled in, and the amount is the total paid. Nothing is saved.
 9. Export a full backup and restore it. Details, notes and photos are back.
 10. Share a budget with descriptions on. The other phone never sees details, notes or photos.
 
